@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.1-455a64?style=for-the-badge" alt="v1.0.1">
+  <img src="https://img.shields.io/badge/version-v1.0.2-455a64?style=for-the-badge" alt="v1.0.2">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Node.js-22.13+-455a64?style=for-the-badge" alt="Node.js 22.13+">
@@ -119,7 +119,7 @@ Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kayd
 
 | Uygulama | Kaydedilen işlemler |
 |---|---|
-| **POS · POSM** | Masa / oda servisi açma, ürün ekleme ve çıkarma (adet, not, tutar), mutfağa gönderme, hesap isteme, masa taşıma ve devralma, kişi sayısı, indirim, kısmi ödeme, hesap kapatma (ödeme türleri, odaya yazılan misafir), iptal, menü ve fiyat değişiklikleri, kasada oturum açma, gün sonu |
+| **POS · POSM** | Masa / oda servisi açma, ürün ekleme ve çıkarma (adet, çeşit, çıkarılan malzeme, not, tutar), mutfağa gönderme, hesap isteme, masa taşıma ve devralma, kişi sayısı, indirim, kısmi ödeme, hesap kapatma (ödeme türleri, odaya yazılan misafir), iptal, menü ve fiyat değişiklikleri, kasada oturum açma, gün sonu |
 | **PMS** | Yeni rezervasyon, giriş, çıkış, iptal, no-show, tahsilat, tarih ve oda değişikliği, bakım, kat hizmetleri; POS'tan odaya yazılan harcamalar |
 
 - **Kim:** telefondan yapılan işlemler garsonun, kasadan yapılanlar kasada oturum açmış personelin adıyla kaydedilir.

@@ -1,6 +1,15 @@
 # Değişiklik Günlüğü
 
-## [1.0.1] – 2026-12-14
+## [1.0.2] – 2026-12-14
+
+### Eklenenler
+- İşlem kayıtlarında ürün çeşitleri ve çıkarılan malzemeler (ör. “Çikolata, Antep fıstığı”, “Soğansız, turşusuz”) görünür; malzeme / çeşit değişiklikleri ayrı kayıt olarak yazılır
+- Menüdeki çeşit ve malzeme listesi değişiklikleri kaydedilir
+
+### Düzeltmeler
+- Kasada eklenen ürün, aynı üründen daha önce telefondan eklenmiş olsa da kasiyerin adıyla kaydedilir
+
+ – 2026-12-14
 
 ### Eklenenler
 - **İşlem kayıtları:** POS, POSM ve PMS'te yapılan her işlem kim, ne zaman, nerede bilgisiyle kaydedilir: masa açma, ürün ekleme / çıkarma (adet, not, tutar), mutfağa gönderme, hesap isteme, masa taşıma, indirim, ödeme ve hesap kapatma, iptal, menü ve fiyat değişiklikleri, gün sonu; PMS'te rezervasyon, giriş / çıkış, tahsilat, iptal ve odaya yazılan harcamalar
