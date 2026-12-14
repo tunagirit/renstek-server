@@ -1,0 +1,13 @@
+{
+  "name": "renstek-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renstek PMS, POS ve POSM için yerel sunucu (Raspberry Pi)",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "embed": "node tools/embed.js .."
+  },
+  "license": "UNLICENSED"
+}
