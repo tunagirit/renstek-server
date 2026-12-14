@@ -1,8 +1,8 @@
 {
   "name": "renstek-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
-  "description": "Renstek PMS, POS ve POSM için yerel sunucu (Raspberry Pi)",
+  "description": "Renstek PMS, POS ve POSM için işletme içi yerel sunucu (Linux, Windows, Raspberry Pi)",
   "main": "server.js",
   "engines": { "node": ">=22.13" },
   "scripts": {

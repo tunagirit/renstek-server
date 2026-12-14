@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* =====================================================================
-   Renstek Server — yerel sunucu (Raspberry Pi vb.)
+   Renstek Server — işletme içi yerel sunucu
+   Raspberry Pi, mini PC veya sunucu: Linux, Windows ve macOS'ta çalışır.
    - Renstek PMS, POS ve POSM uygulamalarını aynı ağdaki cihazlara sunar
    - Uygulama verilerini SQLite veritabanında saklar
    - Değişiklikleri bağlı cihazlara anında iletir (Server-Sent Events)
@@ -13,12 +14,13 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const APPS_DIR = path.resolve(process.env.APPS_DIR || path.join(__dirname, '..'));
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const APPS = { 'renstek-pms': 'Renstek PMS', 'renstek-pos': 'Renstek POS', 'renstek-posm': 'Renstek POSM' };
+const PLATFORM = ({ linux: 'Linux', win32: 'Windows', darwin: 'macOS', freebsd: 'FreeBSD' }[process.platform] || process.platform) + ' ' + process.arch;
 const MAX_BODY = 20 * 1024 * 1024;
 const KEEP_BACKUPS = 14;
 
@@ -144,6 +146,13 @@ async function api(req, res, url) {
 }
 
 /* ---------- statik dosyalar ---------- */
+const OWN = path.join(__dirname, 'assets');
+function serveOwn(res, url) {
+  const name = path.basename(decodeURIComponent(url.pathname));
+  if (!/^[\w.-]+\.(svg|png)$/.test(name)) return send(res, 404, 'Bulunamadı', 'text/plain; charset=utf-8');
+  fs.readFile(path.join(OWN, name), (err, buf) => err ? send(res, 404, 'Bulunamadı', 'text/plain; charset=utf-8')
+    : send(res, 200, buf, MIME[path.extname(name)], { 'Cache-Control': 'max-age=86400' }));
+}
 function serveStatic(req, res, url) {
   const parts = decodeURIComponent(url.pathname).split('/').filter(Boolean);
   const app = parts[0];
@@ -168,18 +177,19 @@ function home(req, res) {
     const ok = fs.existsSync(path.join(APPS_DIR, id, 'index.html'));
     return `<a class="app" href="/${id}/"><img src="/${id}/assets/icon.svg" alt=""><span><b>${esc(n)}</b><small>${ok ? 'http://' + esc(host) + '/' + id + '/' : 'Klasör bulunamadı: ' + esc(path.join(APPS_DIR, id))}</small></span></a>`;
   }).join('');
-  send(res, 200, `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renstek Server</title><link rel="icon" href="/renstek-pms/assets/icon.svg"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+  send(res, 200, `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renstek Server</title><link rel="icon" href="/assets/icon.svg"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#F26B1F"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
 <style>:root{color-scheme:light dark}body{margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:#f7f8fa;color:#111827}
 @media (prefers-color-scheme:dark){body{background:#0d1117;color:#e6e9ef}.card,.app{background:#141a22!important;border-color:#242c38!important}small,.m{color:#97a0ae!important}}
-main{max-width:640px;margin:0 auto;padding:32px 18px}h1{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-size:26px;font-weight:600;margin:0;letter-spacing:-.025em}h1 span{color:#F26B1F}.m{color:#5b6472;font-size:14px;margin:4px 0 22px}
+main{max-width:640px;margin:0 auto;padding:32px 18px}.hd{display:flex;align-items:center;gap:14px}.hd img{width:52px;height:52px}h1{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-size:26px;font-weight:600;margin:0;letter-spacing:-.025em}h1 span{color:#F26B1F}.m{color:#5b6472;font-size:14px;margin:4px 0 22px}
 .app{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid #e3e7ed;border-radius:10px;background:#fff;text-decoration:none;color:inherit;margin-bottom:8px}
 .app img{width:40px;height:40px;border-radius:9px}.app b{display:block}.app small{color:#5b6472;font-size:12.5px}
 .card{border:1px solid #e3e7ed;border-radius:10px;background:#fff;padding:14px 16px;margin-top:16px;font-size:14px}.card h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:#5b6472}
 table{width:100%;border-collapse:collapse;font-size:13px}td{padding:5px 0;border-top:1px solid rgba(127,127,127,.2)}td.r{text-align:right}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#15803d;margin-right:6px}a.btn{display:inline-block;margin-top:10px;color:#e05a0c;font-weight:600}</style></head>
-<body><main><h1>renstek <span>server</span></h1><p class="m"><span class="dot"></span>Çalışıyor · v${VERSION} · <span id="cl">${clients.size}</span> bağlı cihaz</p>
+<body><main><div class="hd"><img src="/assets/icon.svg" alt=""><div><h1>renstek <span>server</span></h1><p class="m" style="margin:2px 0 0"><span class="dot"></span>Çalışıyor · v${VERSION} · <span id="cl">${clients.size}</span> bağlı cihaz</p></div></div><div style="height:22px"></div>
 ${appRows}
-<div class="card"><h2>Bu ağdan bağlanmak için</h2>${ips.length ? ips.map(ip => `<div>http://${esc(ip)}:${port}/</div>`).join('') : 'Ağ adresi bulunamadı'}<div class="m" style="margin:6px 0 0">Telefon ve bilgisayarlar aynı Wi-Fi ağında olmalı.</div></div>
+<div class="card"><h2>Bu ağdan bağlanmak için</h2>${ips.length ? ips.map(ip => `<div>http://${esc(ip)}:${port}/</div>`).join('') : 'Ağ adresi bulunamadı'}<div class="m" style="margin:6px 0 0">Telefon ve bilgisayarlar bu sunucuyla aynı ağda (Wi-Fi veya kablo) olmalı.</div></div>
+<div class="card"><h2>Sunucu</h2>${esc(os.hostname())} · ${esc(PLATFORM)} · Node.js ${process.versions.node}<div class="m" style="margin:6px 0 0">Veriler: ${esc(DATA_DIR)}</div></div>
 <div class="card"><h2>Veriler</h2>${docs.length ? `<table>${docs.map(d => `<tr><td>${esc(d.key)}</td><td>sürüm ${d.version}</td><td class="r">${(d.size / 1024).toFixed(0)} KB · ${new Date(d.updated).toLocaleString('tr-TR')}</td></tr>`).join('')}</table>` : 'Henüz veri yok. Bir uygulamayı açınca demo veri oluşturulur.'}
 <a class="btn" href="/api/backup">Yedeği indir (JSON)</a></div></main>
 <script>new EventSource('/api/events?app=home').addEventListener('clients',e=>{document.getElementById('cl').textContent=JSON.parse(e.data).count});</script></body></html>`, 'text/html; charset=utf-8');
@@ -191,7 +201,8 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname === '/' || url.pathname === '/index.html') return home(req, res);
-    if (url.pathname === '/favicon.ico') { res.writeHead(302, { Location: '/renstek-pms/assets/icon.svg' }); return res.end(); }
+    if (url.pathname === '/favicon.ico') { res.writeHead(302, { Location: '/assets/icon.svg' }); return res.end(); }
+    if (url.pathname.startsWith('/assets/')) return serveOwn(res, url);
     if (serveStatic(req, res, url)) return;
     send(res, 404, 'Bulunamadı', 'text/plain; charset=utf-8');
   } catch (e) {
@@ -200,7 +211,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(PORT, HOST, () => {
-  console.log(`Renstek Server v${VERSION} çalışıyor`);
+  console.log(`Renstek Server v${VERSION} çalışıyor (${PLATFORM}, Node.js ${process.versions.node})`);
   console.log(`  Uygulamalar: ${APPS_DIR}`);
   console.log(`  Veriler:     ${DATA_DIR}`);
   for (const ip of lanAddresses()) console.log(`  Adres:       http://${ip}:${PORT}/`);

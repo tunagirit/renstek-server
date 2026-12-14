@@ -1,15 +1,16 @@
-<p align="center"><img src="https://raw.githubusercontent.com/tunagirit/renstek-pms/main/assets/icon.svg" width="72" alt="Renstek"></p>
+<p align="center"><img src="assets/icon.svg" width="80" alt="Renstek Server"></p>
 <h1 align="center">renstek server</h1>
 
 <p align="center">
-  <b>Renstek PMS, POS ve POSM için yerel sunucu.</b><br/>
-  Raspberry Pi'ye kurulur; kasa, garson telefonları ve resepsiyon aynı veriyi anında görür.
+  <b>Renstek PMS, POS ve POSM için işletme içi yerel sunucu.</b><br/>
+  Restoranın, kafenin ya da otelin kendi ağında çalışır: kasa, garson telefonları ve resepsiyon aynı veriyi anında görür.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.0-455a64?style=for-the-badge" alt="v1.0.0">
-  <img src="https://img.shields.io/badge/Raspberry_Pi_5-64--bit-c51a4a?style=for-the-badge" alt="Raspberry Pi 5">
-  <img src="https://img.shields.io/badge/Node.js-22.13+-F26B1F?style=for-the-badge" alt="Node.js 22.13+">
+  <img src="https://img.shields.io/badge/version-v1.0.1-455a64?style=for-the-badge" alt="v1.0.1">
+  <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
+  <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
+  <img src="https://img.shields.io/badge/Node.js-22.13+-455a64?style=for-the-badge" alt="Node.js 22.13+">
 </p>
 
 <p align="center"><img src="docs/anasayfa.png" width="520" alt="Renstek Server ana sayfası"></p>
@@ -17,79 +18,145 @@
 ---
 
 ## Nedir?
-**Renstek Server**, otelin içinde (ya da evde test için) çalışan küçük bir sunucudur.
+**Renstek Server**, işletmenin içinde duran küçük bir sunucudur.
 
 - **[Renstek PMS](https://github.com/tunagirit/renstek-pms)**, **[Renstek POS](https://github.com/tunagirit/renstek-pos)** ve **[Renstek POSM](https://github.com/tunagirit/renstek-posm)** uygulamalarını aynı ağdaki tüm cihazlara sunar.
-- Verileri sunucudaki tek bir SQLite dosyasında saklar.
-- Bir cihazdaki değişikliği diğer cihazlara anında iletir: garson telefondan siparişi girer, kasada ve resepsiyonda hemen görünür.
-- **İnternet gerekmez.** Cihazların aynı Wi-Fi ağında olması yeterlidir.
-- Bağlantı koparsa cihazlar çalışmaya devam eder; değişiklikler cihazda bekler ve bağlantı gelince gönderilir. Aynı anda yapılan değişiklikler birleştirilir.
+- Verileri sunucudaki tek bir SQLite dosyasında saklar ve her gün otomatik yedek alır.
+- Bir cihazdaki değişikliği diğerlerine anında iletir: garson siparişi telefondan girer, kasada ve resepsiyonda hemen görünür.
+- **İnternet gerekmez.** Cihazların sunucuyla aynı ağda (Wi-Fi veya kablo) olması yeterlidir; internet kesilse de işletme çalışmaya devam eder.
+- Bir cihazın bağlantısı koparsa o cihaz çalışmayı sürdürür; değişiklikler cihazda bekler, bağlantı gelince gönderilir. Aynı anda yapılan değişiklikler birleştirilir.
 
-Uygulamalar GitHub Pages'teki demo adreslerinden açıldığında bugünkü gibi **demo modunda** çalışır; sunucuya hiç bağlanmaz.
+## Hangi cihaza kurulur?
+Sürekli açık kalacak herhangi bir küçük bilgisayar yeterli. Sunucu çok hafiftir (≈ 60 MB bellek).
 
-## Kurulum (Raspberry Pi)
-Raspberry Pi OS **64-bit** kurulu, ağa bağlı bir Pi ve SSH erişimi yeterli.
+| Cihaz | İşletim sistemi | Kurulum |
+|---|---|---|
+| **Mini PC** (Intel NUC, Beelink, Lenovo Tiny, HP Mini vb.) | Ubuntu Server / Debian | [Linux](#linux) |
+| **Mini PC / kasa bilgisayarı** | Windows 10, 11 | [Windows](#windows) |
+| **Raspberry Pi** 4 / 5 | Raspberry Pi OS (64-bit) | [Linux](#linux) |
+| **Sunucu** veya sanal makine (Proxmox, VMware, Hyper-V) | Linux veya Windows Server | [Linux](#linux) / [Windows](#windows) |
+| Diğer (macOS, NAS, Docker…) | Node.js 22.13+ çalışan her sistem | [Elle kurulum](#elle-kurulum) |
+
+**Öneriler:** cihazı modeme **kabloyla** bağlayın, modemden ona **sabit IP** verin (DHCP rezervasyonu) ve mümkünse küçük bir **UPS**'e takın. Raspberry Pi'de SD kart yerine USB SSD kullanmak veri güvenliğini artırır.
+
+---
+
+## Linux
+Ubuntu, Debian, Raspberry Pi OS, Fedora, Rocky / Alma / RHEL, openSUSE ve Arch'ta çalışır; Intel/AMD (x64) ve ARM (Raspberry Pi) işlemcileri destekler.
+
+Sunucuda bir terminal açın (ya da SSH ile bağlanın) ve yapıştırın:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tunagirit/renstek-server/main/install.sh | bash
 ```
 
-Kurulum betiği:
-1. Node.js 22'yi kurar (yoksa),
-2. sunucuyu ve üç uygulamayı `~/renstek` klasörüne indirir,
-3. Pi her açıldığında otomatik başlayan `renstek` servisini kurar,
-4. bağlanacağınız adresleri yazar.
+Betik şunları yapar:
+1. Eksikse `git` ve `curl` kurar
+2. Node.js 22.13+ yoksa nodejs.org'dan resmi sürümü indirir ve doğrular (`/opt/renstek-node`, sistemdeki Node.js'e dokunmaz)
+3. Sunucuyu ve üç uygulamayı `~/renstek` klasörüne indirir
+4. Açılışta kendiliğinden başlayan `renstek` servisini kurar (systemd; systemd yoksa cron)
+5. Güvenlik duvarı açıksa (ufw / firewalld) portu yerel ağa açar
+6. Bağlanılacak adresleri ekrana yazar
 
-Kurulum bitince telefondan ya da bilgisayardan şu adresi açın:
+Farklı port veya klasör için: `PORT=8080 RENSTEK_DIR=/srv/renstek bash install.sh`
 
+## Windows
+Windows 10, 11 ve Windows Server 2019 ve üstünde çalışır (x64 ve ARM).
+
+**Başlat** menüsünde *PowerShell*'e sağ tıklayıp **Yönetici olarak çalıştır**'ı seçin ve yapıştırın:
+
+```powershell
+irm https://raw.githubusercontent.com/tunagirit/renstek-server/main/install.ps1 | iex
 ```
-http://<pi-adresi>:3000/
+
+Betik şunları yapar:
+1. Node.js 22.13+ yoksa nodejs.org'dan resmi sürümü indirir ve doğrular (`C:\Renstek\node`)
+2. Sunucuyu ve üç uygulamayı `C:\Renstek` klasörüne indirir (Git gerekmez)
+3. Bilgisayar açılınca, kimse oturum açmasa da başlayan **Renstek Server** görevini kurar (Görev Zamanlayıcı)
+4. Windows Güvenlik Duvarı'nda portu yalnızca yerel ağa açar
+5. Prize takılıyken uyku modunu kapatır (sunucu gece de çalışsın diye)
+6. Bağlanılacak adresleri ekrana yazar
+
+Farklı port veya klasör için komuttan önce: `$env:PORT = '8080'; $env:RENSTEK_DIR = 'D:\Renstek'`
+
+## Elle kurulum
+[Node.js 22.13 veya üstü](https://nodejs.org) kurulu her sistemde:
+
+```bash
+mkdir renstek && cd renstek
+for r in renstek-server renstek-pms renstek-pos renstek-posm; do git clone --depth 1 https://github.com/tunagirit/$r; done
+cd renstek-server && npm start
 ```
 
-| Adres | Uygulama |
+Sunucu `http://localhost:3000/` adresinde açılır. Uygulama klasörleri `renstek-server`'ın yanında durmalıdır (veya `APPS_DIR` ile gösterin). Ayarlar ortam değişkenleriyle verilir: `PORT` (3000), `HOST` (0.0.0.0), `APPS_DIR` (üst klasör), `DATA_DIR` (`./data`).
+
+---
+
+## Kullanım
+Kurulumun yazdığı adresi (ör. `http://192.168.1.40:3000/`) aynı ağdaki herhangi bir cihazda açın:
+
+| Kim | Adres |
 |---|---|
-| `http://<pi-adresi>:3000/renstek-pms/` | Resepsiyon / otel yönetimi |
-| `http://<pi-adresi>:3000/renstek-pos/` | Restoran ve bar kasası |
-| `http://<pi-adresi>:3000/renstek-posm/` | Garson telefonu (demo PIN: 1234) |
+| Ana sayfa (durum, bağlı cihazlar, yedek) | `http://<sunucu>:3000/` |
+| Resepsiyon — Renstek PMS | `http://<sunucu>:3000/renstek-pms/` |
+| Kasa — Renstek POS | `http://<sunucu>:3000/renstek-pos/` |
+| Garson telefonu — Renstek POSM | `http://<sunucu>:3000/renstek-posm/` |
 
-`<pi-adresi>` yerine kurulumun yazdığı IP adresini (ör. `192.168.1.40`) ya da `raspberrypi.local` yazabilirsiniz.
+### Uygulama olarak yükleme
+Uygulamalar telefona ve bilgisayara uygulama gibi yüklenebilir (PWA). Tarayıcılar yükleme için **HTTPS** ister; yerel sunucu ise `http://` ile çalışır. Bu yüzden her cihazda bir kez şu ayarı açın:
 
-## Uygulama olarak yükleme (telefon / bilgisayar)
-Renstek PMS, POS ve POSM yüklenebilir uygulamalardır (PWA). Tarayıcılar yükleme izni için **HTTPS** ister; Pi ise ağda düz `http://` ile çalışır. Ev / otel ağında test için cihaz başına bir kez şu ayarı açın:
-
-1. Chrome'da (Android veya Windows) `chrome://flags/#unsafely-treat-insecure-origin-as-secure` adresine gidin — Edge'de `edge://flags/#unsafely-treat-insecure-origin-as-secure`
-2. Kutuya Pi'nin adresini yazın, ör. `http://192.168.1.40:3000`
+1. Chrome'da `chrome://flags/#unsafely-treat-insecure-origin-as-secure` adresine gidin (Edge'de `edge://flags/#unsafely-treat-insecure-origin-as-secure`)
+2. Kutuya sunucunun adresini yazın, ör. `http://192.168.1.40:3000`
 3. **Enabled** seçip tarayıcıyı yeniden başlatın
 
 Artık adres çubuğunda yükle simgesi ve uygulamalardaki **Yükle** düğmesi görünür. iPhone'da bu ayar gerekmez: Safari → Paylaş → **Ana Ekrana Ekle**.
 
-## Günlük kullanım
-| İş | Komut |
-|---|---|
-| Durum | `systemctl status renstek` |
-| Canlı günlük | `journalctl -u renstek -f` |
-| Yeniden başlat | `sudo systemctl restart renstek` |
-| Güncelle | `bash ~/renstek/renstek-server/update.sh` |
+## Yönetim
+
+| İş | Linux | Windows (Yönetici PowerShell) |
+|---|---|---|
+| Güncelle | `bash ~/renstek/renstek-server/update.sh` | Kurulum komutunu tekrar çalıştırın |
+| Durum | `systemctl status renstek` | `Get-ScheduledTask 'Renstek Server'` |
+| Günlük | `journalctl -u renstek -f` | `Get-Content C:\Renstek\data\renstek.log -Wait` |
+| Yeniden başlat | `sudo systemctl restart renstek` | `Stop-ScheduledTask 'Renstek Server'; Get-Process node \| Stop-Process; Start-ScheduledTask 'Renstek Server'` |
+| Durdur | `sudo systemctl stop renstek` | `Stop-ScheduledTask 'Renstek Server'; Get-Process node \| Stop-Process` |
+| Kaldır | `sudo systemctl disable --now renstek && sudo rm /etc/systemd/system/renstek.service` | `Unregister-ScheduledTask 'Renstek Server'; Remove-NetFirewallRule -DisplayName 'Renstek Server'` |
+
+Güncelleme ve kaldırma **verilere dokunmaz**. Veriler: Linux'ta `~/renstek/data`, Windows'ta `C:\Renstek\data`.
 
 ## Yedekleme
-- Sunucu her gün otomatik yedek alır: `~/renstek/data/backups/` (son 14 gün).
-- Ana sayfadaki **Yedeği indir** bağlantısıyla anlık yedek indirilebilir.
-- Geri yükleme:
+- Sunucu her gün `data/backups/renstek-YYYY-MM-DD.json` dosyasına otomatik yedek alır, son 14 günü saklar.
+- Ana sayfadaki **Yedeği indir** bağlantısıyla istediğiniz an yedek indirebilirsiniz.
+- Yedekleri düzenli olarak sunucu dışına (USB bellek, başka bilgisayar) kopyalayın.
+
+Yedekten geri yüklemek için önce sunucuyu durdurun, sonra:
 
 ```bash
-sudo systemctl stop renstek
-cd ~/renstek/renstek-server && node --disable-warning=ExperimentalWarning tools/restore.js ~/renstek/data/backups/renstek-2026-12-14.json
-sudo systemctl start renstek
+cd ~/renstek/renstek-server
+node --disable-warning=ExperimentalWarning tools/restore.js ~/renstek/data/backups/renstek-2026-12-14.json
 ```
 
-Asıl veri dosyası `~/renstek/data/renstek.db`. SD kart bozulmalarına karşı yedekleri düzenli olarak bir USB belleğe kopyalamanız önerilir.
+Windows'ta: `cd C:\Renstek\renstek-server` ve (Node.js kurulumla geldiyse `node` yerine `C:\Renstek\node\node.exe`) `node tools\restore.js C:\Renstek\data\backups\renstek-2026-12-14.json`. Ardından sunucuyu başlatın; cihazlar geri yüklenen veriyi kendiliğinden alır.
 
 ## Güvenlik
-Bu ilk sürüm **yalnızca güvenilir yerel ağ** içindir: henüz kullanıcı girişi yoktur ve ağdaki herkes verilere erişebilir. Sunucuyu internete açmayın (modemde port yönlendirmesi yapmayın). Kullanıcı girişi ve roller sonraki sürümde gelecek.
+Bu sürüm **yalnızca güvenilir yerel ağ** içindir: henüz kullanıcı girişi yoktur ve ağdaki herkes verilere erişebilir.
+
+- Sunucuyu internete açmayın (modemde port yönlendirmesi yapmayın).
+- Misafir Wi-Fi'si varsa işletme ağından ayrı tutun; garson telefonları ve kasa işletme ağına bağlansın.
+
+Kullanıcı girişi ve roller sonraki sürümde gelecek.
+
+## Sorun giderme
+| Belirti | Çözüm |
+|---|---|
+| Telefon adresi açamıyor | Telefon misafir ağında olabilir; sunucuyla aynı ağa bağlayın. Sunucunun IP'si değişmiş olabilir; sabit IP verin. |
+| Windows'ta başka cihazdan açılmıyor | Kurulumu tekrar çalıştırın. Ayrı bir antivirüs kendi güvenlik duvarını kullanıyorsa 3000 portuna izin verin. |
+| Uygulamada "Bekleyen değişiklik" uyarısı | Cihaz sunucuya ulaşamıyor; bağlantı gelince değişiklikler kendiliğinden gönderilir. |
+| Sunucu çalışmıyor | Linux: `journalctl -u renstek -n 50` · Windows: `C:\Renstek\data\renstek.log` |
 
 ## Nasıl çalışır?
 - **Sunucu:** `server.js`, dış bağımlılığı olmayan bir Node.js sunucusudur. Veriler `node:sqlite` ile saklanır, değişiklikler Server-Sent Events ile yayınlanır.
-- **Uygulamalar:** Her uygulamanın içinde `client/renstek-sync.js` gömülüdür. Uygulama sunucudan açıldığında verileri sunucudan alır, değişiklikleri sürüm numarasıyla gönderir; çakışmada sunucudaki son halin üzerine kendi değişikliklerini uygulayıp tekrar dener.
+- **Uygulamalar:** Her uygulamanın içinde `client/renstek-sync.js` gömülüdür. Uygulama sunucudan açıldığında verileri sunucudan alır, değişiklikleri sürüm numarasıyla gönderir; çakışmada sunucudaki son halin üzerine kendi değişikliklerini uygulayıp tekrar dener. GitHub Pages'teki demo adreslerinden açıldığında sunucuya bağlanmaz, demo modunda çalışır.
 - `client/renstek-sync.js` değiştirildiğinde uygulamalara yeniden gömmek için: `node tools/embed.js <uygulamaların klasörü>`
 
 ### API
@@ -105,8 +172,8 @@ Bu ilk sürüm **yalnızca güvenilir yerel ağ** içindir: henüz kullanıcı g
 ## Yol haritası
 - Kullanıcı girişi ve roller (resepsiyon, garson, kasiyer, yönetici)
 - Mutfak / bar ekranı
-- Birden fazla otel desteği
-- Bulut yedekleme
+- HTTPS (uygulama yüklemede ek ayar gerekmesin)
+- Birden fazla şube desteği, bulut yedekleme
 
 ---
 
