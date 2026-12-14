@@ -54,6 +54,15 @@ http://<pi-adresi>:3000/
 
 `<pi-adresi>` yerine kurulumun yazdığı IP adresini (ör. `192.168.1.40`) ya da `raspberrypi.local` yazabilirsiniz.
 
+## Uygulama olarak yükleme (telefon / bilgisayar)
+Renstek PMS, POS ve POSM yüklenebilir uygulamalardır (PWA). Tarayıcılar yükleme izni için **HTTPS** ister; Pi ise ağda düz `http://` ile çalışır. Ev / otel ağında test için cihaz başına bir kez şu ayarı açın:
+
+1. Chrome'da (Android veya Windows) `chrome://flags/#unsafely-treat-insecure-origin-as-secure` adresine gidin — Edge'de `edge://flags/#unsafely-treat-insecure-origin-as-secure`
+2. Kutuya Pi'nin adresini yazın, ör. `http://192.168.1.40:3000`
+3. **Enabled** seçip tarayıcıyı yeniden başlatın
+
+Artık adres çubuğunda yükle simgesi ve uygulamalardaki **Yükle** düğmesi görünür. iPhone'da bu ayar gerekmez: Safari → Paylaş → **Ana Ekrana Ekle**.
+
 ## Günlük kullanım
 | İş | Komut |
 |---|---|
