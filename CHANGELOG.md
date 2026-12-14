@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## [1.0.1] – 2026-12-14
+
+### Eklenenler
+- **İşlem kayıtları:** POS, POSM ve PMS'te yapılan her işlem kim, ne zaman, nerede bilgisiyle kaydedilir: masa açma, ürün ekleme / çıkarma (adet, not, tutar), mutfağa gönderme, hesap isteme, masa taşıma, indirim, ödeme ve hesap kapatma, iptal, menü ve fiyat değişiklikleri, gün sonu; PMS'te rezervasyon, giriş / çıkış, tahsilat, iptal ve odaya yazılan harcamalar
+- Telefondan yapılan işlemler garsonun, kasadan yapılanlar kasiyerin adıyla kaydedilir
+- **Kayıtlar sayfası** (`/kayitlar`): tarih, uygulama ve personel filtreleri, serbest arama, canlı güncelleme, Excel (CSV) indirme
+- **Saklama süresi:** 1 hafta, 1 ay, 3 ay, 1 yıl veya süresiz; eski kayıtlar her saat kendiliğinden silinir
+- Ana sayfada işlem kayıtları kartı
+
 ## [1.0.0] – 2026-12-14
 
 İlk sürüm.

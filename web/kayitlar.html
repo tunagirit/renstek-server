@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İşlem kayıtları · Renstek Server</title>
+<link rel="icon" href="/assets/icon.svg">
+<meta name="theme-color" content="#F26B1F">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f7f8fa;--s:#fff;--s2:#f1f3f6;--fg:#111827;--mute:#5b6472;--line:#e3e7ed;--pri:#e05a0c;--pri-c:#fff0e6;--ok:#15803d;--err:#b42318;--err-c:#fdecec}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--s:#141a22;--s2:#1b2230;--fg:#e6e9ef;--mute:#97a0ae;--line:#242c38;--pri:#ff8a3d;--pri-c:#3a1f0e;--err:#ff8a80;--err-c:#3b1514}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--fg);font-size:14px}
+main{max-width:1080px;margin:0 auto;padding:24px 18px 60px}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:18px}.hd img{width:40px;height:40px}
+.hd h1{font-family:"Space Grotesk",Inter,sans-serif;font-size:22px;font-weight:600;margin:0;letter-spacing:-.02em}
+.hd .sub{color:var(--mute);font-size:13px}.hd a{color:inherit}.sp{flex:1}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}.live i{width:8px;height:8px;border-radius:50%;background:var(--ok)}.live.off i{background:#9aa3af}
+.card{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:12.5px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;background:var(--s2);border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:inherit;font:inherit;font-size:13px;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--s);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+input,select{font:inherit;font-size:13.5px;color:inherit;background:var(--s);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+input[type=search]{min-width:220px;flex:1}
+.btn{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);background:var(--s);color:inherit;border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.btn.err{color:var(--err)}
+.btn:disabled{opacity:.5;cursor:default}
+.count{color:var(--mute);font-size:13px;margin:4px 2px 10px}
+.day{font-size:12.5px;font-weight:600;color:var(--mute);margin:18px 2px 6px;text-transform:uppercase;letter-spacing:.04em}
+.list{background:var(--s);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:72px 52px 1fr 190px 150px;gap:12px;align-items:start;padding:10px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}.row.new{animation:hl 2.4s ease-out}
+@keyframes hl{from{background:var(--pri-c)}to{background:transparent}}
+.tm{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;padding-top:1px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--s2);color:var(--mute)}
+.tag.pos{background:var(--pri-c);color:var(--pri)}
+.tx b{font-weight:600;display:block}.tx span{color:var(--mute);font-size:13px;display:block;margin-top:2px;word-break:break-word}
+.pl{font-size:13px;color:var(--mute)}.who{font-size:13px;font-weight:550}
+.kind-void b,.kind-remove b{color:var(--err)}.kind-close b,.kind-pay b{color:var(--ok)}
+.empty{padding:40px 16px;text-align:center;color:var(--mute)}
+.more{text-align:center;margin-top:12px}
+.ret{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.ret .m{color:var(--mute);font-size:13px}
+@media (max-width:760px){
+  .row{grid-template-columns:62px 1fr;gap:4px 10px}.row .tag{grid-column:2;justify-self:start;order:-1}
+  .row .tm{grid-row:span 3}.pl,.who{grid-column:2}
+  input[type=search]{min-width:0;flex:1 1 100%;order:-1}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="hd">
+    <a href="/"><img src="/assets/icon.svg" alt="Renstek Server"></a>
+    <div><h1>İşlem kayıtları</h1><div class="sub"><a href="/">Renstek Server</a> · kim, ne zaman, ne yaptı</div></div>
+    <span class="sp"></span>
+    <span class="live off" id="live"><i></i><span>Bağlanıyor…</span></span>
+  </div>
+
+  <div class="card">
+    <div class="bar" style="margin-bottom:10px">
+      <div class="seg" id="range">
+        <button data-r="today" class="on">Bugün</button><button data-r="yest">Dün</button><button data-r="7">Son 7 gün</button><button data-r="30">Son 30 gün</button><button data-r="all">Tümü</button><button data-r="custom">Tarih seç</button>
+      </div>
+      <span id="custom" style="display:none;gap:6px;align-items:center"><input type="date" id="from"> – <input type="date" id="to"></span>
+    </div>
+    <div class="bar">
+      <div class="seg" id="app"><button data-a="" class="on">Tümü</button><button data-a="pos">POS · POSM</button><button data-a="pms">PMS</button></div>
+      <select id="who"><option value="">Tüm personel</option></select>
+      <input type="search" id="q" placeholder="Ara: ürün, masa, oda, not, misafir…" autocomplete="off">
+      <a class="btn" id="csv" href="#" title="Filtrelenen kayıtları Excel'de açılabilen CSV olarak indir">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Excel (CSV)</a>
+    </div>
+  </div>
+
+  <div class="count" id="count"></div>
+  <div id="out"></div>
+  <div class="more" id="more" style="display:none"><button class="btn" id="moreBtn">Daha fazla göster</button></div>
+
+  <div class="card" style="margin-top:24px">
+    <h2>Saklama süresi</h2>
+    <div class="ret">
+      <div class="seg" id="ret"></div>
+      <span class="m" id="retInfo"></span>
+      <span class="sp"></span>
+      <button class="btn err" id="clear">Tüm kayıtları sil</button>
+    </div>
+    <div class="m" style="color:var(--mute);font-size:12.5px;margin-top:10px">Seçilen süreden eski kayıtlar her saat kendiliğinden silinir. Satış ve rezervasyon verileri bundan etkilenmez; yalnızca işlem geçmişi silinir.</div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const APP = { pos: 'POS', pms: 'PMS', server: 'Sunucu' };
+const F = { range: 'today', app: '', who: '', q: '', from: '', to: '' };
+let items = [], offset = 0, total = 0, meta = null, seen = new Set(), first = true;
+
+const dayStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+function bounds() {
+  const t0 = dayStart(Date.now()), D = 864e5;
+  switch (F.range) {
+    case 'today': return [t0, null];
+    case 'yest': return [t0 - D, t0];
+    case '7': return [t0 - 6 * D, null];
+    case '30': return [t0 - 29 * D, null];
+    case 'custom': return [F.from ? dayStart(F.from + 'T00:00') : null, F.to ? dayStart(F.to + 'T00:00') + D : null];
+    default: return [null, null];
+  }
+}
+function params(extra = {}) {
+  const [from, to] = bounds(), p = new URLSearchParams();
+  if (from) p.set('from', from); if (to) p.set('to', to);
+  if (F.app) p.set('app', F.app); if (F.who) p.set('who', F.who); if (F.q.trim()) p.set('q', F.q.trim());
+  for (const k in extra) p.set(k, extra[k]);
+  return p;
+}
+async function load(reset = true) {
+  if (reset) offset = 0;
+  const r = await fetch('/api/log?' + params({ limit: 150, offset }), { cache: 'no-store' }).then(r => r.json());
+  items = reset ? r.items : items.concat(r.items);
+  offset = items.length; total = r.total;
+  $('#more').style.display = r.more ? '' : 'none';
+  render();
+  $('#csv').href = '/api/log/csv?' + params();
+}
+function fmtDay(t) {
+  const d = dayStart(t), t0 = dayStart(Date.now());
+  if (d === t0) return 'Bugün';
+  if (d === t0 - 864e5) return 'Dün';
+  return new Date(t).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function render() {
+  $('#count').textContent = total ? total.toLocaleString('tr-TR') + ' kayıt' + (items.length < total ? ` · ${items.length.toLocaleString('tr-TR')} tanesi gösteriliyor` : '') : '';
+  if (!items.length) { $('#out').innerHTML = `<div class="list"><div class="empty">${F.q || F.who || F.app ? 'Bu filtreye uyan kayıt yok.' : 'Bu aralıkta kayıt yok. POS, POSM veya PMS\'te işlem yapıldıkça burada görünür.'}</div></div>`; return; }
+  let html = '', day = null;
+  for (const e of items) {
+    const d = fmtDay(e.t);
+    if (d !== day) { if (day !== null) html += '</div>'; html += `<div class="day">${esc(d)}</div><div class="list">`; day = d; }
+    const isNew = !first && !seen.has(e.id);
+    html += `<div class="row kind-${esc(e.kind)}${isNew ? ' new' : ''}">
+      <div class="tm">${new Date(e.t).toLocaleTimeString('tr-TR')}</div>
+      <div><span class="tag ${esc(e.app)}">${esc(APP[e.app] || e.app)}</span></div>
+      <div class="tx"><b>${esc(e.text)}</b>${e.detail ? `<span>${esc(e.detail)}</span>` : ''}</div>
+      <div class="pl">${esc(e.place)}</div>
+      <div class="who">${esc(e.who)}</div></div>`;
+  }
+  $('#out').innerHTML = html + '</div>';
+  items.forEach(e => seen.add(e.id)); first = false;
+}
+async function loadMeta() {
+  meta = await fetch('/api/log/meta', { cache: 'no-store' }).then(r => r.json());
+  $('#ret').innerHTML = meta.options.map(o => `<button data-d="${o.days}" class="${o.days === meta.retention ? 'on' : ''}">${esc(o.name)}</button>`).join('');
+  $('#retInfo').textContent = meta.count ? `${meta.count.toLocaleString('tr-TR')} kayıt · en eski: ${new Date(meta.oldest).toLocaleDateString('tr-TR')}` : 'Henüz kayıt yok';
+  const cur = F.who;
+  $('#who').innerHTML = '<option value="">Tüm personel</option>' + meta.people.map(p => `<option${p === cur ? ' selected' : ''}>${esc(p)}</option>`).join('');
+}
+
+/* ---- olaylar ---- */
+$('#range').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  F.range = b.dataset.r; document.querySelectorAll('#range button').forEach(x => x.classList.toggle('on', x === b));
+  $('#custom').style.display = F.range === 'custom' ? 'inline-flex' : 'none';
+  if (F.range === 'custom' && !F.from) { const t = new Date().toISOString().slice(0, 10); $('#from').value = $('#to').value = F.from = F.to = t; }
+  load();
+});
+$('#app').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; F.app = b.dataset.a; document.querySelectorAll('#app button').forEach(x => x.classList.toggle('on', x === b)); load(); });
+$('#who').addEventListener('change', e => { F.who = e.target.value; load(); });
+$('#from').addEventListener('change', e => { F.from = e.target.value; load(); });
+$('#to').addEventListener('change', e => { F.to = e.target.value; load(); });
+let qt; $('#q').addEventListener('input', e => { F.q = e.target.value; clearTimeout(qt); qt = setTimeout(load, 250); });
+$('#moreBtn').addEventListener('click', () => load(false));
+$('#ret').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const days = +b.dataset.d, name = b.textContent;
+  if (days === meta.retention) return;
+  if (days && meta.oldest && meta.oldest < Date.now() - days * 864e5 && !confirm(`Saklama süresi "${name}" olacak.\n\n${name} öncesine ait kayıtlar hemen silinecek. Devam edilsin mi?`)) return;
+  const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ logRetentionDays: days }) }).then(r => r.json());
+  await loadMeta(); load();
+  if (r.pruned) alert(r.pruned.toLocaleString('tr-TR') + ' eski kayıt silindi.');
+});
+$('#clear').addEventListener('click', async () => {
+  if (!meta.count || !confirm(`${meta.count.toLocaleString('tr-TR')} işlem kaydının tamamı silinecek. Bu geri alınamaz.\n\nDevam edilsin mi?`)) return;
+  await fetch('/api/log', { method: 'DELETE' }); await loadMeta(); load();
+});
+
+/* ---- canlı ---- */
+function connect() {
+  const es = new EventSource('/api/events?app=log');
+  es.onopen = () => { $('#live').classList.remove('off'); $('#live span').textContent = 'Canlı'; };
+  es.onerror = () => { $('#live').classList.add('off'); $('#live span').textContent = 'Bağlantı yok'; };
+  let t; es.addEventListener('log', () => { clearTimeout(t); t = setTimeout(() => { if (offset <= 150) load(); loadMeta(); }, 300); });
+}
+loadMeta().then(load); connect();
+</script>
+</body>
+</html>

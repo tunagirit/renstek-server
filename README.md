@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.0-455a64?style=for-the-badge" alt="v1.0.0">
+  <img src="https://img.shields.io/badge/version-v1.0.1-455a64?style=for-the-badge" alt="v1.0.1">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Node.js-22.13+-455a64?style=for-the-badge" alt="Node.js 22.13+">
@@ -22,6 +22,7 @@
 
 - **[Renstek PMS](https://github.com/tunagirit/renstek-pms)**, **[Renstek POS](https://github.com/tunagirit/renstek-pos)** ve **[Renstek POSM](https://github.com/tunagirit/renstek-posm)** uygulamalarını aynı ağdaki tüm cihazlara sunar.
 - Verileri sunucudaki tek bir SQLite dosyasında saklar ve her gün otomatik yedek alır.
+- **İşlem kayıtları** tutar: hangi garson hangi masaya ne sipariş etti, notu neydi, kim hesabı kapattı, resepsiyonda kim giriş yaptı.
 - Bir cihazdaki değişikliği diğerlerine anında iletir: garson siparişi telefondan girer, kasada ve resepsiyonda hemen görünür.
 - **İnternet gerekmez.** Cihazların sunucuyla aynı ağda (Wi-Fi veya kablo) olması yeterlidir; internet kesilse de işletme çalışmaya devam eder.
 - Bir cihazın bağlantısı koparsa o cihaz çalışmayı sürdürür; değişiklikler cihazda bekler, bağlantı gelince gönderilir. Aynı anda yapılan değişiklikler birleştirilir.
@@ -111,6 +112,24 @@ Uygulamalar telefona ve bilgisayara uygulama gibi yüklenebilir (PWA). Tarayıc�
 
 Artık adres çubuğunda yükle simgesi ve uygulamalardaki **Yükle** düğmesi görünür. iPhone'da bu ayar gerekmez: Safari → Paylaş → **Ana Ekrana Ekle**.
 
+## İşlem kayıtları
+Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kaydeder. Ana sayfadaki **İşlem kayıtları** kartından ya da `http://<sunucu>:3000/kayitlar` adresinden açılır.
+
+<p align="center"><img src="docs/kayitlar.png" width="720" alt="İşlem kayıtları"></p>
+
+| Uygulama | Kaydedilen işlemler |
+|---|---|
+| **POS · POSM** | Masa / oda servisi açma, ürün ekleme ve çıkarma (adet, not, tutar), mutfağa gönderme, hesap isteme, masa taşıma ve devralma, kişi sayısı, indirim, kısmi ödeme, hesap kapatma (ödeme türleri, odaya yazılan misafir), iptal, menü ve fiyat değişiklikleri, kasada oturum açma, gün sonu |
+| **PMS** | Yeni rezervasyon, giriş, çıkış, iptal, no-show, tahsilat, tarih ve oda değişikliği, bakım, kat hizmetleri; POS'tan odaya yazılan harcamalar |
+
+- **Kim:** telefondan yapılan işlemler garsonun, kasadan yapılanlar kasada oturum açmış personelin adıyla kaydedilir.
+- **Filtreler:** tarih (bugün, dün, son 7 / 30 gün, tarih aralığı), uygulama, personel ve serbest arama (ürün, masa, oda, not, misafir).
+- **Canlı:** sayfa açıkken yeni işlemler anında listeye düşer.
+- **Excel:** filtrelenen kayıtlar **Excel (CSV)** düğmesiyle indirilir.
+- **Saklama süresi:** sayfanın altından seçilir. **1 hafta**, **1 ay**, **3 ay**, **1 yıl** (varsayılan) veya **süresiz**. Süreden eski kayıtlar her saat kendiliğinden silinir. Satış ve rezervasyon verileri bundan etkilenmez; yalnızca işlem geçmişi silinir. Gerekirse tüm kayıtlar tek düğmeyle silinebilir.
+
+Kayıtlar `data/renstek.db` içinde tutulur; günlük JSON yedeğine dahil değildir.
+
 ## Yönetim
 
 | İş | Linux | Windows (Yönetici PowerShell) |
@@ -168,6 +187,11 @@ Kullanıcı girişi ve roller sonraki sürümde gelecek.
 | PUT | `/api/docs/:anahtar` | `{ base, client, data }` — sürüm eşleşmezse 409 |
 | GET | `/api/events` | Canlı değişiklik akışı (SSE) |
 | GET | `/api/backup` | Tüm verilerin JSON yedeği |
+| GET | `/api/log` | İşlem kayıtları — `from`, `to` (ms), `app`, `who`, `q`, `limit`, `offset` |
+| GET | `/api/log/csv` | Aynı filtrelerle CSV (Excel) |
+| GET | `/api/log/meta` | Kayıt sayısı, en eski kayıt, saklama süresi, personel listesi |
+| PUT | `/api/settings` | `{ logRetentionDays: 7 \| 30 \| 90 \| 365 \| 0 }` |
+| DELETE | `/api/log` | Tüm işlem kayıtlarını sil |
 
 ## Yol haritası
 - Kullanıcı girişi ve roller (resepsiyon, garson, kasiyer, yönetici)
