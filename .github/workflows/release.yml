@@ -1,0 +1,43 @@
+# CHANGELOG.md'deki her sürüm için GitHub Release oluşturur (yoksa).
+# Release, o sürümün son commit'ine etiketlenir; notlar CHANGELOG'daki bölümden alınır.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Eksik sürümler için release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="${GITHUB_REPOSITORY#*/}"
+          short="${name#renstek-}"
+          if [ "$short" = server ]; then title="Renstek Server"; else title="Renstek ${short^^}"; fi
+          ver() { grep -m1 -oP '^## \[\K[0-9][0-9.]*(?=\])' || true; }
+          latest="$(ver < CHANGELOG.md)"
+          for v in $(grep -oP '^## \[\K[0-9][0-9.]*(?=\])' CHANGELOG.md | tac); do
+            if gh release view "v$v" >/dev/null 2>&1; then echo "v$v zaten var"; continue; fi
+            target=""
+            for c in $(git rev-list HEAD); do
+              if [ "$(git show "$c:CHANGELOG.md" 2>/dev/null | ver)" = "$v" ]; then target="$c"; break; fi
+            done
+            [ -n "$target" ] || target="$(git rev-parse HEAD)"
+            awk -v v="$v" 'index($0, "## [" v "]") == 1 { f = 1; next } /^## \[/ { f = 0 } f' CHANGELOG.md > notes.md
+            if [ -f index.html ]; then printf '\n---\n▶️ Canlı demo: https://%s.github.io/%s/\n' "${GITHUB_REPOSITORY_OWNER}" "$name" >> notes.md; fi
+            if [ "$v" = "$latest" ]; then latest_flag=--latest; else latest_flag=--latest=false; fi
+            gh release create "v$v" --target "$target" --title "$title v$v" --notes-file notes.md "$latest_flag"
+            echo "v$v oluşturuldu → ${target:0:7}"
+          done
