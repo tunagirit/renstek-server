@@ -50,7 +50,12 @@ jobs:
             awk -v v="$v" 'index($0, "## [" v "]") == 1 { f = 1; next } /^## \[/ { f = 0 } f' CHANGELOG.md > notes.md
             if [ -f index.html ]; then printf '\n---\n▶️ Canlı demo: https://%s.github.io/%s/\n' "${GITHUB_REPOSITORY_OWNER}" "$name" >> notes.md; fi
             if [ "$v" = "$latest" ]; then latest_flag=--latest; else latest_flag=--latest=false; fi
-            gh release create "v$v" --target "$target" --title "$title v$v" --notes-file notes.md "$latest_flag"
+            if [ "$v" = "$latest" ]; then
+              gh release create "v$v" --target "$target" --title "$title v$v" --notes-file notes.md "$latest_flag"
+            elif ! gh release create "v$v" --target "$target" --title "$title v$v" --notes-file notes.md "$latest_flag"; then
+              # eski bir commit'e etiketlenemeyen geçmiş sürüm (ör. iş akışı dosyası farklı): atlanır, notları CHANGELOG'da
+              echo "::warning::v$v için release oluşturulamadı, atlandı"; continue
+            fi
             echo "v$v oluşturuldu → ${target:0:7}"
           done
 
