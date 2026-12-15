@@ -125,6 +125,7 @@ const BIZ = {
   rest: { n: 'Restoran / kafe', d: 'Satış noktaları, masalar, garson telefonları ve mutfak fişi.', i: '<path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2 1.5-3 4-3 7s1 4 3 4"/>' },
   both: { n: 'Otel + restoran', d: 'İkisi birden: odaya yazma, oda servisi ve otel restoranları.', i: '<path d="M3 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h18M7 7h2M7 11h2M7 15h2M17 21v-9M15 12v-4a2 2 0 0 1 4 0v4z"/>' }
 };
+let LIC = null;   // /api/license — demo sürümde oda, masa ve personel sınırları
 const STEPS = [
   { id: 'biz', n: 'İşletme', d: 'Tür ve bilgiler' },
   { id: 'types', n: 'Oda tipleri', d: 'Kapasite ve fiyat', hotel: true },
@@ -361,6 +362,14 @@ function issues() {
   if (rest() && !st.length) add('staff', 'En az bir garson ekleyin');
   const sn = new Set(); st.forEach(p => { if (!p.n.trim()) add('staff', 'Adı boş bir garson var'); else if (sn.has(p.n.trim().toLocaleLowerCase('tr'))) add('staff', 'Aynı adlı iki garson var: ' + p.n); sn.add(p.n.trim().toLocaleLowerCase('tr')); if (!/^\d{4}$/.test(p.pin)) add('staff', `${p.n || 'Garson'}: PIN 4 rakam olmalı`); });
   if (hotel()) { const hn = new Set(); C.hstaff.filter(p => p.n.trim() || p.pin).forEach(p => { const k = p.n.trim().toLocaleLowerCase('tr'); if (!k) add('hstaff', 'Adı boş bir personel var'); else if (hn.has(k)) add('hstaff', 'Aynı adlı iki personel var: ' + p.n); hn.add(k); if (!/^\d{4}$/.test(p.pin)) add('hstaff', `${p.n || 'Personel'}: PIN 4 rakam olmalı`); }); }
+  if (LIC && !LIC.licensed && LIC.limits) {   // demo sürüm sınırları (sunucu da denetler)
+    const L = LIC.limits, why = ' · ' + (LIC.contact || 'Tam sürüm için Renstek ile iletişime geçin.');
+    const rooms = C.floors.reduce((a, f) => a + Object.keys(f.rooms).length, 0), tables = C.outlets.reduce((a, o) => a + o.areas.reduce((b, x) => b + tableNames(x).length, 0), 0);
+    if (hotel() && rooms > L.rooms) add('floors', `Demo sürümde en fazla ${L.rooms} oda kullanılabilir (şu an ${rooms})` + why);
+    if (rest() && tables > L.tables) add('rest', `Demo sürümde en fazla ${L.tables} masa kullanılabilir (şu an ${tables})` + why);
+    if (C.staff.filter(p => p.n.trim()).length > L.staff) add('staff', `Demo sürümde en fazla ${L.staff} garson eklenebilir` + why);
+    if (hotel() && C.hstaff.filter(p => p.n.trim()).length > L.staff) add('hstaff', `Demo sürümde en fazla ${L.staff} otel personeli eklenebilir` + why);
+  }
   if (!SRV.hasPass) { if (UI.p1.length < 4) add('save', 'Yönetici şifresi en az 4 karakter olmalı'); else if (UI.p1 !== UI.p2) add('save', 'Yönetici şifreleri aynı değil'); }
   return out;
 }
@@ -570,6 +579,7 @@ function lock(msg) {
 async function load() {
   try {
     SRV = { ...SRV, ...(await (await fetch('/api/setup', { cache: 'no-store' })).json()) };
+    try { LIC = await (await fetch('/api/license', { cache: 'no-store' })).json(); } catch (e) { LIC = null; }
     if (SRV.hasPass && !pass) return lock();
     if (SRV.hasPass) { const r = await fetch('/api/setup/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) }); if (!r.ok) { pass = ''; sessionStorage.removeItem(PASS); return lock(r.status === 429 ? 'Çok fazla yanlış deneme' : ''); } }
     const doc = await (await fetch('/api/docs/' + KEY, { cache: 'no-store' })).json();

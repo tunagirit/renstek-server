@@ -1,6 +1,6 @@
 [package]
 name = "renstek-server"
-version = "1.0.9"
+version = "1.1.0"
 edition = "2021"
 description = "Renstek PMS, POS ve POSM için işletme içi yerel sunucu"
 license = "UNLICENSED"
@@ -24,6 +24,8 @@ if-addrs = "0.13"
 gethostname = "0.5"
 percent-encoding = "2"
 sha2 = "0.10"
+ed25519-dalek = "2"
+base64 = "0.22"
 
 [profile.release]
 opt-level = 3

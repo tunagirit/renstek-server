@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## [1.1.0] – 2026-12-15
+
+### Eklenenler
+- **Demo sürüm ve lisans:** GitHub'dan kurulan sunucu demo olarak çalışır. Satın alan işletmeye, sunucunun kimliğine bağlı bir lisans kodu verilir; kod ana sayfadaki **Lisans** kartından girilir ve tam sürüme geçilir
+  - 30 günlük deneme; süre dolunca veriler silinmez, görüntülenebilir, yeni kayıt girilemez
+  - En fazla 10 oda, 5 masa, 3 garson / 3 otel personeli ve aynı anda 2 cihaz (kurulum sayfası ve sunucu denetler)
+  - Yedek indirme ve işlem kayıtlarının Excel'e aktarımı kapalı (sunucu kendi içinde saatlik yedek almaya devam eder)
+- `/api/license`: lisans durumu, sunucu kimliği ve sınırlar; `POST /api/license`: lisans kodu (yönetici şifresi gerekir); `POST /api/license/ping`: cihaz sınırı
+- Eşitleme katmanı: demo süresi dolunca sunucunun reddettiği değişiklik cihazda geri alınır
+
 ## [1.0.9] – 2026-12-15
 
 > Sürüm numaraları baştan sıralı hale getirildi (1.0.0 → 1.0.9 → 1.1.0 …). Bu sürüm önce v2.4.0 olarak yayımlanmıştı.

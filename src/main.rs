@@ -8,6 +8,7 @@
    ===================================================================== */
 mod activity;
 mod home;
+mod license;
 mod update;
 mod util;
 
@@ -320,6 +321,11 @@ async fn api(st: S, ip: IpAddr, method: Method, parts: Vec<String>, q: HashMap<S
     }
 
     /* --- işlem kayıtları --- */
+    if (p1 == "backup" && method == Method::GET) || (p1 == "log" && p2 == Some("csv")) {
+        if !license::state(&st.db()).licensed {
+            return json_res(402, &json!({ "error": format!("Demo sürümde yedek indirme ve dışa aktarma kapalı. {}", license::CONTACT) }));
+        }
+    }
     if p1 == "log" {
         let (sql, args) = log_query(&q);
         if parts.len() == 2 && method == Method::GET {
@@ -428,6 +434,17 @@ async fn api(st: S, ip: IpAddr, method: Method, parts: Vec<String>, q: HashMap<S
             let client: String = { let c = put.client.as_ref().filter(|c| truthy(Some(c))).map(|c| js_str(Some(c))).unwrap_or_default(); c.chars().take(64).collect() };
             let Some(raw) = put.data.filter(|d| d.get().trim_start().starts_with(['{', '['])) else { return json_res(400, &json!({ "error": "data alanı nesne olmalı" })) };
             let Ok(data) = serde_json::from_str::<Value>(raw.get()) else { return json_res(400, &json!({ "error": "Geçersiz JSON" })) };
+            {
+                let lic = license::state(&st.db());
+                if lic.read_only() {
+                    let r = get_doc(&st.db(), &key);
+                    return raw_json(402, format!("{{\"error\":{},\"key\":{},\"version\":{},\"data\":{}}}", jstr(&format!("Demo süresi doldu: yeni kayıt girilemez. {}", license::CONTACT)), jstr(&key),
+                        r.as_ref().map(|r| r.version).unwrap_or(0), r.as_ref().map(|r| r.data.as_str()).unwrap_or("null")));
+                }
+                if key == SETUP_KEY && !lic.licensed {
+                    if let Some(m) = license::setup_over_limits(&data) { return json_res(402, &json!({ "error": m })); }
+                }
+            }
             let json_text = data.to_string();
             let now = now_ms();
             let (cur, r, ok) = {
@@ -513,6 +530,32 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
     let path = head.uri.path().to_string();
     let qs = head.uri.query().map(|x| x.to_string());
     if path == "/api/apps" { return json_res(200, &home::apps_json(&st)); }
+    if path == "/api/license" || path == "/api/license/ping" {
+        let lic = license::state(&st.db());
+        if head.method == Method::GET { return json_res(200, &license::json(&st, &lic)); }
+        if head.method != Method::POST { return json_res(405, &json!({ "error": "Yöntem desteklenmiyor" })); }
+        let Ok(b) = axum::body::to_bytes(body, MAX_BODY).await else { return json_res(413, &json!({ "error": "Veri çok büyük" })) };
+        let v: Value = serde_json::from_slice(&b).unwrap_or(Value::Null);
+        if path == "/api/license/ping" {
+            let ok = license::ping(&st, &s(&v, "device"), lic.licensed);
+            let mut j = license::json(&st, &lic); j["allowed"] = json!(ok);
+            return json_res(200, &j);
+        }
+        if let Some(r) = admin_check(&st, addr.ip(), &head.headers).await { return r; }
+        let code = s(&v, "code");
+        return match license::verify(&code, &lic.id) {
+            Ok(holder) => {
+                set_setting(&st.db(), "license", &json!(code.split_whitespace().collect::<String>()));
+                let e = activity::Ev { app: "server".into(), kind: "setup".into(), who: "Yönetici".into(), text: format!("Lisans etkinleştirildi: {holder}"), ..Default::default() };
+                if insert_log(&st.db(), now_ms(), &e, "lisans").is_ok() { st.log_changed(json!({ "added": 1 })); }
+                let lic = license::state(&st.db());
+                let j = license::json(&st, &lic);
+                st.broadcast("license", &j, None);
+                json_res(200, &j)
+            }
+            Err(e) => json_res(400, &json!({ "error": e })),
+        };
+    }
     if path == "/api/version" { return json_res(200, &update::version_json(&st)); }
     if path == "/api/update" {
         if head.method == Method::POST {

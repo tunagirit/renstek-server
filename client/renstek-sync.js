@@ -104,6 +104,15 @@
         continue;
       }
       if (res.status === 409) { rebase(k, res.body.version, res.body.data); continue; }
+      if (res.status === 402 && res.body && 'data' in res.body) {
+        // demo süresi doldu: sunucu yeni kayıt kabul etmiyor; cihazdaki değişiklik geri alınır, sunucudaki hal gösterilir
+        const text = res.body.data == null ? null : JSON.stringify(res.body.data);
+        S.meta[k] = { version: res.body.version || 0, snap: text }; saveMeta(k);
+        if (text != null) writeLocal(k, text);
+        S.pending.delete(k); status();
+        window.dispatchEvent(new CustomEvent('renstek-readonly', { detail: { key: k, error: res.body.error } }));
+        return;
+      }
       console.warn('RenstekSync: kaydedilemedi', k, res.status, res.body); retryLater(k); return;
     }
     retryLater(k);

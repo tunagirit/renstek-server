@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.9-455a64?style=for-the-badge" alt="v1.0.9">
+  <img src="https://img.shields.io/badge/version-v1.1.0-455a64?style=for-the-badge" alt="v1.1.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Rust-tek_dosya-455a64?style=for-the-badge" alt="Rust · tek dosya">
@@ -174,6 +174,20 @@ Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kayd
 - **Saklama süresi:** sayfanın altından seçilir. **1 hafta**, **1 ay**, **3 ay**, **1 yıl** (varsayılan) veya **süresiz**. Süreden eski kayıtlar her saat kendiliğinden silinir. Satış ve rezervasyon verileri bundan etkilenmez; yalnızca işlem geçmişi silinir. Gerekirse tüm kayıtlar tek düğmeyle silinebilir.
 
 Kayıtlar `data/renstek.db` içinde tutulur; günlük JSON yedeğine dahil değildir.
+
+## Demo sürüm ve lisans
+
+GitHub'dan kurulan sunucu **demo** olarak çalışır:
+
+| Demo sınırı | |
+|---|---|
+| Süre | 30 gün; sonra kayıtlar görüntülenir, yeni kayıt girilemez |
+| Kapasite | en fazla 10 oda, 5 masa, 3 garson, 3 otel personeli |
+| Cihaz | aynı anda en fazla 2 cihaz |
+| Belgeler | ekranlarda **DEMO** etiketi, yazdırılan belgelerde "DEMO SÜRÜM — geçerli belge değildir" |
+| Yedek | yedek indirme ve dışa aktarma kapalı (sunucu kendi içinde yedek almaya devam eder) |
+
+Tam sürüm için Renstek ile iletişime geçin. Satın aldığınızda, sunucunun ana sayfasındaki **Lisans** kartında yazan **sunucu kimliğine** özel bir lisans kodu verilir. Kodu aynı karttaki **Lisans kodu gir** bölümüne yapıştırınca demo kısıtları hemen kalkar. Kod yalnızca o sunucuda geçerlidir.
 
 ## Güncelleme
 

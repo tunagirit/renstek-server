@@ -32,6 +32,7 @@ pub fn page(st: &AppState, host: Option<&str>) -> Response {
     let doc_rows = if docs.is_empty() { "Henüz veri yok. Bir uygulamayı açınca demo veri oluşturulur.".to_string() } else {
         format!("<table>{}</table>", docs.iter().map(|d| format!(r#"<tr><td>{}</td><td>sürüm {}</td><td class="r">{} KB · {}</td></tr>"#, esc(&d.key), d.version, (d.size as f64 / 1024.0).round(), tr_time(d.updated))).collect::<String>())
     };
+    let licensed = crate::license::state(&st.db()).licensed;
     let host_name = gethostname::gethostname().to_string_lossy().to_string();
     let dl = downloads_card(st);
     let html = format!(r##"<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renstek Server</title><link rel="icon" href="/assets/icon.svg"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#F26B1F"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
@@ -48,14 +49,17 @@ table{{width:100%;border-collapse:collapse;font-size:13px}}td{{padding:5px 0;bor
 <body><main>{setup_top}<div class="hd"><img src="/assets/icon.svg" alt=""><div><h1>renstek <span>server</span></h1><p class="m" style="margin:2px 0 0"><span class="dot"></span>Çalışıyor · v{ver} · <span id="cl">{clients}</span> bağlı cihaz</p></div></div><div style="height:22px"></div>
 {app_rows}{setup_bottom}
 <div class="card"><h2>Bu ağdan bağlanmak için</h2>{addr_rows}<div class="m" style="margin:6px 0 0">Telefon ve bilgisayarlar bu sunucuyla aynı ağda (Wi-Fi veya kablo) olmalı. Renstek uygulamalarında (Android, Windows) sunucu adresi olarak bunlardan birini girin.</div></div>
+{lic}
 {dl}
 {upd}
 <a class="app" href="/kayitlar" style="margin-top:16px"><span class="lg">{LOG_ICON}</span><span><b>İşlem kayıtları</b><small>{log_count} kayıt · saklama: {ret_name} · kim, ne zaman, ne sipariş etti</small></span></a>
 <div class="card"><h2>Sunucu</h2>{host_name} · {platform} · Rust<div class="m" style="margin:6px 0 0">Veriler: {data_dir}</div></div>
 <div class="card"><h2>Veriler</h2>{doc_rows}
-<a class="btn" href="/api/backup">Yedeği indir (JSON)</a></div></main>
+{backup_link}</div></main>
 <script>new EventSource('/api/events?app=home').addEventListener('clients',e=>{{document.getElementById('cl').textContent=JSON.parse(e.data).count}});</script></body></html>"##,
         upd = update_card(su.has_pass),
+        lic = license_card(st, su.has_pass),
+        backup_link = if licensed { r#"<a class="btn" href="/api/backup">Yedeği indir (JSON)</a>"# } else { r#"<div class="m" style="margin:10px 0 0">Demo sürümde yedek indirme kapalı. Sunucu her saat kendi içinde yedek alır.</div>"# },
         setup_top = if su.done { String::new() } else { setup_card.clone() },
         setup_bottom = if su.done { setup_card } else { String::new() },
         ver = VERSION, clients = st.clients(), log_count = group(ls.count.max(0) as u64), ret_name = retention_name(ret),
@@ -99,6 +103,26 @@ fn downloads_card(st: &AppState) -> String {
     format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir; macOS ilk açılışta uygulamaya sağ tıklayıp <b>Aç</b> demek gerekir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
         files.iter().map(|(n, sz)| format!(r#"<a href="/indir/{}">⬇ {} <small>{:.0} MB</small></a>"#, esc(n), label(n), *sz as f64 / 1048576.0)).collect::<String>())
 }
+/* ---------- lisans kartı: demo durumu, sunucu kimliği, lisans kodu girişi ---------- */
+fn license_card(st: &AppState, has_pass: bool) -> String {
+    let l = crate::license::state(&st.db());
+    let status = if l.licensed {
+        format!(r#"<span class="dot"></span><b>Tam sürüm</b> · {}"#, esc(&l.holder))
+    } else if l.expired {
+        r#"<b class="nv">Demo süresi doldu</b> · kayıtlar görüntülenebilir, yeni kayıt girilemez"#.to_string()
+    } else {
+        format!(r#"<b class="nv">Demo sürüm</b> · {} gün kaldı · en fazla {} oda, {} masa, {} personel, {} cihaz"#, l.left, crate::license::MAX_ROOMS, crate::license::MAX_TABLES, crate::license::MAX_STAFF, crate::license::MAX_DEVICES)
+    };
+    let form = if l.licensed { String::new() } else { format!(r##"<div class="m" style="margin:8px 0 0">{contact} Satın aldığınızda size bu sunucunun kimliğine özel bir lisans kodu verilir.</div>
+<details style="margin-top:10px"><summary style="cursor:pointer;color:#e05a0c;font-weight:600">Lisans kodu gir</summary>
+<textarea id="lc" rows="3" placeholder="RNSTK-…" style="width:100%;box-sizing:border-box;margin-top:8px;font:12.5px ui-monospace,Menlo,Consolas,monospace;padding:8px;border-radius:8px;border:1px solid #d0d6de;background:transparent;color:inherit"></textarea>
+<button id="lb" class="ub" style="margin-top:8px">Etkinleştir</button> <span id="lm" class="m"></span></details>
+<script>(()=>{{const $=i=>document.getElementById(i);$('lb').onclick=()=>{{let h={{'Content-Type':'application/json'}};if({has_pass}){{const p=prompt('Yönetici şifresi');if(p===null)return;h['X-Renstek-Admin']=encodeURIComponent(p)}}
+$('lm').textContent='Doğrulanıyor…';fetch('/api/license',{{method:'POST',headers:h,body:JSON.stringify({{code:$('lc').value}})}}).then(r=>r.json().then(j=>{{if(r.ok){{$('lm').textContent='✓ Etkinleştirildi';setTimeout(()=>location.reload(),800)}}else $('lm').innerHTML='<span class="nv">'+(j.error||'Olmadı').replace(/[<>&]/g,'')+'</span>'}})).catch(()=>{{$('lm').textContent='Sunucuya ulaşılamadı'}})}}}})()</script>"##,
+        contact = esc(crate::license::CONTACT)) };
+    format!(r#"<div class="card"><h2>Lisans</h2>{status}<div class="m" style="margin:6px 0 0">Sunucu kimliği: <b style="font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;color:inherit">{id}</b></div>{form}</div>"#, id = esc(&l.id))
+}
+
 /* ---------- güncelleme kartı: sunucu, web uygulamaları ve cihaz kurulumları tek düğmeyle ---------- */
 fn update_card(has_pass: bool) -> String {
     format!(r##"<div class="card" id="up"><h2>Güncelleme</h2><div id="upt" class="m" style="margin:0">Denetleniyor…</div><div id="upl" class="m" style="margin:6px 0 0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap"></div>
