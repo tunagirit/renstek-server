@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## [1.1.1] – 2026-12-15
+
+### Eklenenler
+- **Fiş yazıcıları ve ödeme (kart) cihazları:** kurulum sayfasına **Yazıcı ve POS** adımı eklendi
+  - Kasadaki küçük fiş yazıcıları (80 / 58 mm, ESC/POS): ağ yazıcısı (IP adresi, port 9100) ya da sunucu bilgisayarına USB ile takılı yazıcı
+  - Her yazıcıya görev verilir: hesap fişi, mutfak fişi; birden çok satış noktası varsa hangisine ait olduğu
+  - **Deneme fişi** düğmesiyle yazıcı kurulumda denenir
+  - Ödeme cihazları: klasik (tuşlu) banka POS'u ya da üzerine Renstek POSM kurulan Android POS
+- `POST /api/print`: uygulamalardan gelen fişi Türkçe karakterlerle (PC857) yazıcıya basar, kağıdı keser
+- `GET /api/printers`: sunucu bilgisayarında kurulu yazıcıların listesi (Windows, macOS, Linux)
+
 ## [1.1.0] – 2026-12-15
 
 ### Eklenenler

@@ -73,6 +73,8 @@ table.t td{padding:4px 6px;border-top:1px solid var(--line)}table.t input{width:
 .chip{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--s);color:inherit;border-radius:999px;padding:4px 10px;cursor:pointer}
 .chip.on{background:var(--pri-c);border-color:var(--pri);color:var(--pri);font-weight:600}
 .hint{color:var(--mute);font-size:12.5px;line-height:1.45}
+.dev{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:13.5px;cursor:pointer}.chk input{width:16px;height:16px;accent-color:var(--pri)}
 .stat{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:10px}.stat b{color:var(--fg)}
 /* restoran */
 .outlet{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--s)}
@@ -133,6 +135,7 @@ const STEPS = [
   { id: 'hstaff', n: 'Otel personeli', d: 'Görev ve PIN', hotel: true },
   { id: 'rest', n: 'Restoran', d: 'Satış noktası ve masalar', rest: true },
   { id: 'staff', n: 'Garsonlar', d: 'İsim ve PIN' },
+  { id: 'devices', n: 'Yazıcı ve POS', d: 'Fiş yazıcısı, kart cihazı', rest: true },
   { id: 'save', n: 'Kaydet', d: 'Kontrol ve uygula' }
 ];
 const hotel = () => C.biz !== 'rest', rest = () => C.biz !== 'hotel';
@@ -161,6 +164,7 @@ function defaults() {
     roomService: true,
     staff: [{ n: '', pin: '' }],
     hstaff: [{ n: '', role: 'Oda görevlisi', pin: '' }],
+    printers: [], terminals: [],
     menu: 'sample'
   };
 }
@@ -326,6 +330,38 @@ P.staff = () => `<div class="card"><h2>Garsonlar</h2><p class="lead">Garsonlar t
   <div class="row" style="margin-top:10px"><button class="btn sm" data-a="addStaff">＋ Garson ekle</button><button class="btn sm" data-a="pins" title="PIN'i boş olanlara rastgele PIN verir">Boş PIN'leri doldur</button></div>
   <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
 
+/* ---------- yazıcılar ve ödeme (POS) cihazları ---------- */
+const PROLES = [['bill', 'Hesap fişi', 'Ara hesap ve ödeme fişi (kasadaki yazıcı)'], ['kitchen', 'Mutfak fişi', 'Gönderilen siparişler']];
+const outletOpts = sel => `<option value="">Tüm satış noktaları</option>${C.outlets.map(o => `<option value="${esc(o.id)}" ${sel === o.id ? 'selected' : ''}>${esc(o.n || 'Adsız')}</option>`).join('')}`;
+P.devices = () => {
+  if (!UI.osp) { UI.osp = { list: [], busy: true }; fetch('/api/printers', { cache: 'no-store' }).then(r => r.json()).then(j => { UI.osp = { list: j.os || [] }; if (UI.step === 'devices') render(); }).catch(() => { UI.osp = { list: [] }; }); }
+  const osl = UI.osp.list;
+  return `<div class="card"><h2>Fiş yazıcıları</h2><p class="lead">Kasadaki küçük fiş yazıcıları (80 veya 58 mm, ESC/POS). Hesap fişi kasadan da garson telefonundan da tek dokunuşla bu yazıcıdan çıkar; pencere açılmaz.</p>
+  <p class="hint" style="margin-top:-6px"><b>Ağ yazıcısı:</b> kablolu (Ethernet) ya da Wi‑Fi yazıcı. Yazıcının IP adresi açılışta bastığı test kağıdında yazar (ör. 192.168.1.87). <b>USB yazıcı:</b> Renstek Server'ın çalıştığı bilgisayara takılı ve sürücüsü kurulu yazıcı.</p>
+  ${C.printers.length ? C.printers.map((p, i) => `<div class="dev">
+    <div class="grid g3"><label class="f">Yazıcı adı<input data-in="prN" data-x="${i}" value="${esc(p.n)}" placeholder="ör. Kasa yazıcısı" maxlength="40"></label>
+      <label class="f">Bağlantı<select data-in="prK" data-x="${i}"><option value="net" ${p.kind === 'net' ? 'selected' : ''}>Ağ (IP adresi)</option><option value="os" ${p.kind === 'os' ? 'selected' : ''}>USB · sunucu bilgisayarına takılı</option></select></label>
+      ${p.kind === 'os' ? `<label class="f">Bilgisayardaki yazıcı<select data-in="prOs" data-x="${i}" class="${p.os ? '' : 'bad'}"><option value="">${UI.osp.busy ? 'Aranıyor…' : osl.length ? 'Seçin…' : 'Yazıcı bulunamadı'}</option>${[...new Set([...osl, p.os].filter(Boolean))].map(o => `<option ${o === p.os ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`
+        : `<div class="grid" style="grid-template-columns:minmax(0,1fr) 84px;gap:8px"><label class="f">IP adresi<input data-in="prIp" data-x="${i}" value="${esc(p.ip)}" placeholder="192.168.1.87" inputmode="decimal" class="${p.ip && !ipOk(p.ip) ? 'bad' : ''}"></label><label class="f">Port<input data-in="prPort" data-x="${i}" value="${p.port || 9100}" inputmode="numeric"></label></div>`}</div>
+    <div class="row" style="margin-top:10px;gap:14px;flex-wrap:wrap;align-items:center">
+      <span class="hint">Kağıt</span><select data-in="prW" data-x="${i}" style="width:auto"><option value="80" ${p.w !== 58 ? 'selected' : ''}>80 mm</option><option value="58" ${p.w === 58 ? 'selected' : ''}>58 mm</option></select>
+      ${PROLES.map(([k, n, d]) => `<label class="chk" title="${d}"><input type="checkbox" data-in="prR" data-x="${i}" data-k="${k}" ${(p.roles || []).includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}
+      ${C.outlets.length > 1 ? `<select data-in="prO" data-x="${i}" style="width:auto">${outletOpts(p.outlet)}</select>` : ''}
+      <span style="flex:1"></span><button class="btn sm" data-a="prTest" data-x="${i}">Deneme fişi</button><button class="ib" data-a="prDel" data-x="${i}" title="Sil">✕</button></div></div>`).join('') : '<p class="hint">Henüz yazıcı yok. Yazıcı eklemezseniz fişler cihazın yazdırma penceresiyle basılır.</p>'}
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-a="prAdd">＋ Yazıcı ekle</button></div></div>
+
+  <div class="card"><h2>Ödeme (kredi kartı) cihazları</h2><p class="lead">Hesabı kart cihazına gönderin: tutar cihaza gider, ödeme onaylanınca adisyon kasada <b>Ödendi</b> görünür ve kasadan kapatılır.</p>
+  <p class="hint" style="margin-top:-6px"><b>Klasik POS:</b> bankanın tuşlu cihazı. Kasada tutar ekranda büyük gösterilir, kasiyer cihaza girer ve sonucu (Onaylandı / Reddedildi) işaretler.<br><b>Android POS:</b> üzerine Renstek POSM kurulan akıllı cihaz. POSM ayarlarında “Bu cihaz ödeme cihazıdır” seçilir; gelen tutarı ekranında gösterir, ödeme alınınca kendiliğinden kasaya bildirir.</p>
+  ${C.terminals.length ? `<table class="t"><tr><th>Cihaz adı</th><th style="width:210px">Tür</th>${C.outlets.length > 1 ? '<th style="width:190px">Satış noktası</th>' : ''}<th style="width:40px"></th></tr>
+  ${C.terminals.map((t, i) => `<tr><td><input data-in="tmN" data-x="${i}" value="${esc(t.n)}" placeholder="ör. Kasa POS" maxlength="40"></td>
+    <td><select data-in="tmK" data-x="${i}"><option value="classic" ${t.kind !== 'android' ? 'selected' : ''}>Klasik POS (tuşlu)</option><option value="android" ${t.kind === 'android' ? 'selected' : ''}>Android POS (POSM ile)</option></select></td>
+    ${C.outlets.length > 1 ? `<td><select data-in="tmO" data-x="${i}">${outletOpts(t.outlet)}</select></td>` : ''}
+    <td><button class="ib" data-a="tmDel" data-x="${i}" title="Sil">✕</button></td></tr>`).join('')}</table>` : '<p class="hint">Henüz ödeme cihazı yok. Eklemezseniz kartla ödeme eskisi gibi elle kaydedilir.</p>'}
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-a="tmAdd">＋ Ödeme cihazı ekle</button></div>
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+};
+const ipOk = v => /^[a-z0-9.-]+$/i.test(v.trim()) && v.trim().length > 2;
+
 const HROLES = ['Oda görevlisi', 'Kat şefi', 'Teknik servis', 'Resepsiyon', 'Müdür'];
 P.hstaff = () => `<div class="card"><h2>Otel personeli</h2><p class="lead">Çalışanlar telefonda <b>Renstek PMSM</b>'ye adlarına dokunup 4 haneli PIN ile girer. Oda görevlileri kendi katlarının odalarını görür, kat şefi temizlenen odaları kontrol edip onaylar, teknik servis arızaları kapatır. Hangi katın hangi oda görevlisinde olduğu PMS'te <b>Kat hizmetleri</b> sayfasından seçilir.</p>
   <table class="t"><tr><th>Ad soyad</th><th style="width:190px">Görev</th><th style="width:130px">PIN (4 rakam)</th><th style="width:40px"></th></tr>
@@ -362,6 +398,13 @@ function issues() {
   if (rest() && !st.length) add('staff', 'En az bir garson ekleyin');
   const sn = new Set(); st.forEach(p => { if (!p.n.trim()) add('staff', 'Adı boş bir garson var'); else if (sn.has(p.n.trim().toLocaleLowerCase('tr'))) add('staff', 'Aynı adlı iki garson var: ' + p.n); sn.add(p.n.trim().toLocaleLowerCase('tr')); if (!/^\d{4}$/.test(p.pin)) add('staff', `${p.n || 'Garson'}: PIN 4 rakam olmalı`); });
   if (hotel()) { const hn = new Set(); C.hstaff.filter(p => p.n.trim() || p.pin).forEach(p => { const k = p.n.trim().toLocaleLowerCase('tr'); if (!k) add('hstaff', 'Adı boş bir personel var'); else if (hn.has(k)) add('hstaff', 'Aynı adlı iki personel var: ' + p.n); hn.add(k); if (!/^\d{4}$/.test(p.pin)) add('hstaff', `${p.n || 'Personel'}: PIN 4 rakam olmalı`); }); }
+  if (rest()) {
+    const pn = new Set();
+    C.printers.forEach(p => { const n = p.n.trim(); if (!n) add('devices', 'Adı boş bir yazıcı var'); else if (pn.has(n.toLocaleLowerCase('tr'))) add('devices', 'Aynı adlı iki yazıcı var: ' + n); pn.add(n.toLocaleLowerCase('tr'));
+      if (p.kind === 'net' && !ipOk(p.ip || '')) add('devices', `${n || 'Yazıcı'}: IP adresini girin`); if (p.kind === 'os' && !p.os) add('devices', `${n || 'Yazıcı'}: bilgisayardaki yazıcıyı seçin`);
+      if (!(p.roles || []).length) add('devices', `${n || 'Yazıcı'}: hesap fişi ya da mutfak fişinden en az birini seçin`); });
+    C.terminals.forEach(t => { if (!t.n.trim()) add('devices', 'Adı boş bir ödeme cihazı var'); });
+  }
   if (LIC && !LIC.licensed && LIC.limits) {   // demo sürüm sınırları (sunucu da denetler)
     const L = LIC.limits, why = ' · ' + (LIC.contact || 'Tam sürüm için Renstek ile iletişime geçin.');
     const rooms = C.floors.reduce((a, f) => a + Object.keys(f.rooms).length, 0), tables = C.outlets.reduce((a, o) => a + o.areas.reduce((b, x) => b + tableNames(x).length, 0), 0);
@@ -378,7 +421,7 @@ P.save = () => {
   const staff = C.staff.filter(p => p.n.trim()).length;
   return `<div class="card"><h2>Kontrol et ve kaydet</h2><p class="lead">Kaydettiğinizde sunucuya bağlı tüm PMS, POS ve garson telefonları birkaç saniye içinde bu kuruluma geçer. Kurulumu daha sonra yine buradan değiştirebilirsiniz.</p>
   <div class="sum">${hotel() ? `<div><b>${C.floors.length}</b><span>kat</span></div><div><b>${rooms}</b><span>oda · ${Object.keys(C.types).length} tip</span></div>` : ''}
-    ${rest() ? `<div><b>${C.outlets.length}</b><span>satış noktası</span></div><div><b>${tables}</b><span>masa</span></div>` : ''}${rest() ? `<div><b>${staff}</b><span>garson</span></div>` : ''}${hotel() ? `<div><b>${C.hstaff.filter(p => p.n.trim()).length}</b><span>otel personeli</span></div>` : ''}</div>
+    ${rest() ? `<div><b>${C.outlets.length}</b><span>satış noktası</span></div><div><b>${tables}</b><span>masa</span></div>` : ''}${rest() ? `<div><b>${staff}</b><span>garson</span></div>` : ''}${rest() && (C.printers.length || C.terminals.length) ? `<div><b>${C.printers.length}</b><span>yazıcı · ${C.terminals.filter(t => t.n.trim()).length} POS</span></div>` : ''}${hotel() ? `<div><b>${C.hstaff.filter(p => p.n.trim()).length}</b><span>otel personeli</span></div>` : ''}</div>
   ${is.length ? `<ul class="issues">${is.map(x => `<li data-a="go" data-s="${x.step}">⚠ ${esc(x.msg)}</li>`).join('')}</ul>` : '<div class="okbox">✓ Her şey hazır</div>'}
   ${!SRV.hasPass ? `<h3>Yönetici şifresi</h3><p class="hint" style="margin-top:0">Kurulumu korur: daha sonra değiştirmek için bu şifre sorulur. Garson ve kasiyerlerle paylaşmayın.</p>
     <div class="grid g2"><label class="f">Şifre<input type="password" data-in="p1" value="${esc(UI.p1)}" autocomplete="new-password"></label><label class="f">Şifre (tekrar)<input type="password" data-in="p2" value="${esc(UI.p2)}" autocomplete="new-password"></label></div>` : ''}
@@ -484,6 +527,19 @@ const A = {
   pinsH: () => { const used = new Set(C.hstaff.map(p => p.pin)); C.hstaff.forEach(p => { if (!/^\d{4}$/.test(p.pin)) { let x; do { x = String(Math.floor(1000 + Math.random() * 9000)); } while (used.has(x)); used.add(x); p.pin = x; } }); changed(); render(); },
   delStaff: t => { C.staff.splice(+t.dataset.x, 1); changed(); render(); },
   pins: () => { const used = new Set(C.staff.map(p => p.pin)); C.staff.forEach(p => { if (!/^\d{4}$/.test(p.pin)) { let x; do { x = String(Math.floor(1000 + Math.random() * 9000)); } while (used.has(x)); used.add(x); p.pin = x; } }); changed(); render(); },
+  prAdd: () => { C.printers.push({ id: uid('p'), n: C.printers.length ? '' : 'Kasa yazıcısı', kind: 'net', ip: '', port: 9100, os: '', w: 80, roles: C.printers.some(p => (p.roles || []).includes('bill')) ? ['kitchen'] : ['bill'], outlet: '' }); changed(); render(); },
+  prDel: t => { C.printers.splice(+t.dataset.x, 1); changed(); render(); },
+  prTest: async t => {
+    const p = C.printers[+t.dataset.x], now = new Date();
+    const lines = [{ l: C.name || 'Renstek', a: 'c', big: true }, { l: 'Deneme fişi', a: 'c' }, { hr: true }, { l: 'Yazıcı', r: p.n || '-' }, { l: 'Kağıt', r: (p.w || 80) + ' mm' },
+      { l: 'Tarih', r: now.toLocaleDateString('tr-TR') + ' ' + now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) }, { hr: true }, { l: 'Türkçe: ÇĞİÖŞÜ çğıöşü', a: 'c' }, { l: '2 x Adana kebap', r: '640,00 TL' }, { l: 'TOPLAM', r: '640,00 TL', b: true }, { hr: true }, { l: 'Yazıcı hazır ✓', a: 'c', b: true }];
+    t.disabled = true; t.textContent = 'Gönderiliyor…';
+    try { const r = await fetch('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cfg: p, lines }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Yazdırılamadı'); toast('Deneme fişi gönderildi: ' + (p.n || 'yazıcı')); }
+    catch (e) { alert(e.message); }
+    t.disabled = false; t.textContent = 'Deneme fişi';
+  },
+  tmAdd: () => { C.terminals.push({ id: uid('t'), n: C.terminals.length ? '' : 'Kasa POS', kind: 'classic', outlet: '' }); changed(); render(); setTimeout(() => { const el = document.querySelectorAll('[data-in="tmN"]'); el[el.length - 1]?.focus(); }); },
+  tmDel: t => { C.terminals.splice(+t.dataset.x, 1); changed(); render(); },
   discard: () => { if (!confirm('Kaydedilmemiş değişiklikler silinsin mi?')) return; localStorage.removeItem(DRAFT); load(); },
   save: () => save()
 };
@@ -502,6 +558,12 @@ const IN = {
   hName: (v, t) => { C.hstaff[+t.dataset.x].n = v; }, hRole: (v, t) => { C.hstaff[+t.dataset.x].role = v; },
   hPin: (v, t) => { t.value = v.replace(/\D/g, '').slice(0, 4); C.hstaff[+t.dataset.x].pin = t.value; t.classList.toggle('bad', !!t.value && !/^\d{4}$/.test(t.value)); },
   sName: (v, t) => { C.staff[+t.dataset.x].n = v; }, sPin: (v, t) => { t.value = v.replace(/\D/g, '').slice(0, 4); C.staff[+t.dataset.x].pin = t.value; t.classList.toggle('bad', !!t.value && !/^\d{4}$/.test(t.value)); },
+  prN: (v, t) => { C.printers[+t.dataset.x].n = v; }, prK: (v, t) => { C.printers[+t.dataset.x].kind = v; return true; },
+  prIp: (v, t) => { C.printers[+t.dataset.x].ip = v.trim(); t.classList.toggle('bad', !!v && !ipOk(v)); }, prPort: (v, t) => { C.printers[+t.dataset.x].port = Math.max(1, Math.min(65535, +v || 9100)); },
+  prOs: (v, t) => { C.printers[+t.dataset.x].os = v; t.classList.toggle('bad', !v); }, prW: (v, t) => { C.printers[+t.dataset.x].w = +v; },
+  prO: (v, t) => { C.printers[+t.dataset.x].outlet = v; },
+  prR: (v, t) => { const p = C.printers[+t.dataset.x], k = t.dataset.k; p.roles = (p.roles || []).filter(x => x !== k); if (t.checked) p.roles.push(k); },
+  tmN: (v, t) => { C.terminals[+t.dataset.x].n = v; }, tmK: (v, t) => { C.terminals[+t.dataset.x].kind = v; }, tmO: (v, t) => { C.terminals[+t.dataset.x].outlet = v; },
   p1: v => { UI.p1 = v; return 'soft'; }, p2: v => { UI.p2 = v; return 'soft'; },
   wipe: (v, t) => { UI.wipe = t.checked; return true; }, menu: (v, t) => { C.menu = t.checked ? 'sample' : 'empty'; }
 };
@@ -543,6 +605,8 @@ async function save() {
     data.staff = data.staff.filter(p => p.n.trim()).map(p => ({ n: p.n.trim(), pin: p.pin }));
     data.hstaff = hotel() ? data.hstaff.filter(p => p.n.trim()).map(p => ({ n: p.n.trim(), role: p.role, pin: p.pin })) : [];
     if (!hotel()) data.floors = [];
+    data.printers = rest() ? data.printers.map(p => ({ ...p, n: p.n.trim(), ip: (p.ip || '').trim() })) : [];
+    data.terminals = rest() ? data.terminals.filter(t => t.n.trim()).map(t => ({ ...t, n: t.n.trim() })) : [];
     if (!rest()) data.outlets = [];
     if (C.biz === 'hotel') data.roomService = true;
     data.done = true; data.rev = Date.now(); data.saved = new Date().toISOString();
@@ -590,6 +654,7 @@ async function load() {
     C = { ...defaults(), ...C };
     if (!C.staff.length) C.staff.push({ n: '', pin: '' });
     if (!C.hstaff || !C.hstaff.length) C.hstaff = [{ n: '', role: 'Oda görevlisi', pin: '' }];
+    C.printers = C.printers || []; C.terminals = C.terminals || [];
     UI.wipe = !SRV.done; UI.type = Object.keys(C.types)[0];
     render();
     if (dirty) toast('Kaydedilmemiş değişikliklerinizle devam ediyorsunuz');

@@ -66,7 +66,7 @@ pub fn version_json(st: &AppState) -> Value {
 }
 
 /* ---------- curl / tar / git ---------- */
-fn cmd(p: &str) -> Command {
+pub(crate) fn cmd(p: &str) -> Command {
     #[allow(unused_mut)]
     let mut c = Command::new(p);
     #[cfg(windows)]

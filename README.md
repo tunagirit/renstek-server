@@ -151,11 +151,28 @@ Sunucu ilk kurulduğunda **kurulum modunda** açılır: ana sayfada **Kurulum mo
 3. **Katlar:** her kat kare kare bir zemindir. Oda, koridor, ortak alan, merdiven, asansör ve duvar bloklarını dokunarak ya da sürükleyerek yerleştirin. Tek seferde sürüklediğiniz bloklar tek oda olur; var olan bir odanın üzerinden başlarsanız oda büyür. **Seç / düzenle** ile odanın numarasını, tipini ve özelliklerini değiştirin. Bir katı bitirince **Bu katı kopyala** ile üst katları oluşturun (oda numaraları yeni kata göre verilir).
 4. **Restoran:** satış noktaları, alanlar, masa ön eki, ilk numara, masa ve kişi sayısı. Otelde **oda servisi** isteğe bağlıdır.
 5. **Garsonlar:** isim ve 4 haneli PIN. Garsonlar telefonda bu PIN'le girer.
-6. **Kaydet:** eksikler listelenir. İlk kurulumda demo veriler silinir ve gerçek kullanıma geçilir; sonraki düzenlemelerde satış ve rezervasyonlar korunur.
+6. **Yazıcı ve POS:** kasadaki fiş yazıcıları ve kart ödeme cihazları (ayrıntı aşağıda).
+7. **Kaydet:** eksikler listelenir. İlk kurulumda demo veriler silinir ve gerçek kullanıma geçilir; sonraki düzenlemelerde satış ve rezervasyonlar korunur.
 
 - Kurulum **yönetici şifresiyle** korunur (ilk kayıtta belirlenir). Şifreyi unutursanız sunucuda: `~/renstek/renstek-server/renstek-server reset-pass ~/renstek/data` (Windows: `C:\Renstek\renstek-server\renstek-server.exe reset-pass C:\Renstek\data`)
 - Gün içinde ek masa gerekirse kurulumu değiştirmeye gerek yok: POS ve garson telefonundaki **Ek masa** ile isim ve kişi sayısı verip anında açılır. Geçici masalar hesap kapanınca kalkar.
 - Kurulum yapılmadıkça uygulamalar demo verilerle çalışır.
+
+## Fiş yazıcısı ve kart ödeme cihazı
+Kurulumun **Yazıcı ve POS** adımında tanımlanır.
+
+**Fiş yazıcıları** (80 veya 58 mm, ESC/POS komutlu termal yazıcılar):
+- **Ağ yazıcısı:** Ethernet ya da Wi‑Fi'lı yazıcı. IP adresi, yazıcı açılırken (ya da besleme tuşuna basılı tutarak açınca) bastığı test kağıdında yazar; port çoğunlukla 9100'dür. Yazıcıya modemden sabit IP verin.
+- **USB yazıcı:** Renstek Server'ın çalıştığı bilgisayara takılı, sürücüsü kurulu yazıcı; listeden seçilir.
+- Her yazıcıya görev verilir: **Hesap fişi** (ara hesap, ödeme fişi, gün sonu) ve/veya **Mutfak fişi**. **Deneme fişi** düğmesiyle hemen denenir.
+- Kasada ve garson telefonunda **Hesabı yazdır** dendiğinde fiş pencere açılmadan bu yazıcıdan çıkar. Yazıcı tanımlı değilse cihazın kendi yazdırma penceresi açılır.
+- Mutfak fişleri, **Mutfak fişi bu cihazdan basılsın** açık olan kasadan mutfak yazıcısına gönderilir.
+
+**Ödeme (kart) cihazları:**
+- **Klasik POS (tuşlu banka cihazı):** kasada ya da garson telefonunda tutar büyük gösterilir; cihaza girilir, kart okutulur, sonuç **Onaylandı / Reddedildi** ile işaretlenir.
+- **Android POS:** cihaza Renstek POSM kurulur ve **Bu cihaz ödeme (POS) cihazı** seçilir. Kasadan ya da garsondan gönderilen tutar cihaz ekranına sesli uyarıyla düşer; ödeme alınınca kasaya kendiliğinden bildirilir. Cihaz markasının ödeme uygulamasına doğrudan bağlantı (tutarın otomatik girilmesi), markaya özel POSM sürümüyle eklenir.
+- Kartla ödenen masa kasada yeşil **Ödendi** görünür; kasiyer **Hesabı kapat** ile kapatır.
+- Not: banka POS'unun fişi ödeme belgesidir; yasal mali fiş (yazarkasa / ÖKC) bunlardan ayrıdır.
 
 ## İşlem kayıtları
 Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kaydeder. Ana sayfadaki **İşlem kayıtları** kartından ya da `http://<sunucu>:3000/kayitlar` adresinden açılır.
@@ -279,6 +296,8 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | POST | `/api/setup/password` | `{ pass }` — şifre belirler / değiştirir (şifre varsa `X-Renstek-Admin` başlığı gerekir) |
 | PUT | `/api/settings` | `{ logRetentionDays: 7 \| 30 \| 90 \| 365 \| 0 }` |
 | DELETE | `/api/log` | Tüm işlem kayıtlarını sil |
+| POST | `/api/print` | `{ printer, lines, cut, drawer }` — fişi kurulumdaki yazıcıya basar (`cfg` ile kaydedilmemiş yazıcı denenir) |
+| GET | `/api/printers` | Sunucu bilgisayarında kurulu yazıcılar |
 
 ## Yol haritası
 - Kullanıcı girişi ve roller (resepsiyon, garson, kasiyer, yönetici)

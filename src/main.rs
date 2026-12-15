@@ -9,6 +9,7 @@
 mod activity;
 mod home;
 mod license;
+mod print;
 mod update;
 mod util;
 
@@ -554,6 +555,18 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
                 json_res(200, &j)
             }
             Err(e) => json_res(400, &json!({ "error": e })),
+        };
+    }
+    if path == "/api/printers" && head.method == Method::GET {
+        return json_res(200, &tokio::task::spawn_blocking(print::list_json).await.unwrap_or(Value::Null));
+    }
+    if path == "/api/print" && head.method == Method::POST {
+        let Ok(b) = axum::body::to_bytes(body, MAX_BODY).await else { return json_res(413, &json!({ "error": "Veri çok büyük" })) };
+        let v: Value = serde_json::from_slice(&b).unwrap_or(Value::Null);
+        let setup: Option<Value> = get_doc(&st.db(), SETUP_KEY).and_then(|d| serde_json::from_str(&d.data).ok());
+        return match tokio::task::spawn_blocking(move || print::job(setup.as_ref(), &v)).await.unwrap_or(Err("Yazdırılamadı".into())) {
+            Ok(name) => json_res(200, &json!({ "ok": true, "printer": name })),
+            Err(e) => json_res(502, &json!({ "error": e })),
         };
     }
     if path == "/api/version" { return json_res(200, &update::version_json(&st)); }
