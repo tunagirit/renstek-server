@@ -511,6 +511,7 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
     let (head, body) = req.into_parts();
     let path = head.uri.path().to_string();
     let qs = head.uri.query().map(|x| x.to_string());
+    if path == "/api/apps" { return json_res(200, &home::apps_json(&st)); }
     if let Some(rest) = path.strip_prefix("/api/") {
         let mut parts = vec!["api".to_string()];
         parts.extend(rest.split('/').filter(|x| !x.is_empty()).map(|x| percent_encoding::percent_decode_str(x).decode_utf8_lossy().to_string()));

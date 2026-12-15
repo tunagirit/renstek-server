@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v2.0.0-455a64?style=for-the-badge" alt="v2.0.0">
+  <img src="https://img.shields.io/badge/version-v2.1.0-455a64?style=for-the-badge" alt="v2.1.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Rust-tek_dosya-455a64?style=for-the-badge" alt="Rust · tek dosya">
@@ -207,6 +207,7 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | GET | `/api/events` | Canlı değişiklik akışı (SSE) |
 | GET | `/api/backup` | Tüm verilerin JSON yedeği |
 | GET | `/indir/:dosya` | Cihaz uygulamaları (APK, Windows kurulumu) |
+| GET | `/api/apps` | İndirilebilir uygulama sürümleri (uygulamaların güncelleme denetimi) |
 | GET | `/api/log` | İşlem kayıtları — `from`, `to` (ms), `app`, `who`, `q`, `limit`, `offset` |
 | GET | `/api/log/csv` | Aynı filtrelerle CSV (Excel) |
 | GET | `/api/log/meta` | Kayıt sayısı, en eski kayıt, saklama süresi, personel listesi |

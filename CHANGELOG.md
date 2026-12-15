@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü
 
+## [2.1.0] – 2026-12-15
+
+### Eklenenler
+- `GET /api/apps`: sunucudaki indirilebilir uygulama sürümlerini listeler. Android ve Windows uygulamaları açılışta buna bakar, yeni sürüm varsa "Yeni sürüm bulundu" der ve kendi içinden günceller
+
 ## [2.0.0] – 2026-12-15
 
 ### Değişenler

@@ -88,6 +88,22 @@ fn downloads_card(st: &AppState) -> String {
     format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
         files.iter().map(|(n, sz)| format!(r#"<a href="/indir/{}">⬇ {} <small>{:.0} MB</small></a>"#, esc(n), label(n), *sz as f64 / 1048576.0)).collect::<String>())
 }
+const URL_SET: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS.add(b' ').add(b'"').add(b'#').add(b'%').add(b'?').add(b'/').add(b'\\');
+/// Uygulamaların güncelleme denetimi için: indirilebilir sürümler
+/// [{"app":"posm","version":"1.3.0","platform":"android","file":"…","url":"/indir/…","size":…}]
+pub fn apps_json(st: &AppState) -> serde_json::Value {
+    let list: Vec<serde_json::Value> = download_files(st).into_iter().filter_map(|(n, size)| {
+        let (stem, platform) = if let Some(x) = n.strip_suffix("-setup.exe") { (x, "windows") }
+            else if let Some(x) = n.strip_suffix(".apk") { (x, "android") }
+            else if let Some(x) = n.strip_suffix(".msi") { (x, "windows") } else { return None };
+        let rest = stem.strip_prefix("renstek-")?;
+        let (app, ver) = rest.split_once('-')?;
+        if ver.is_empty() || !ver.chars().all(|c| c.is_ascii_digit() || c == '.') { return None; }
+        let url = format!("/indir/{}", percent_encoding::utf8_percent_encode(&n, URL_SET));
+        Some(serde_json::json!({ "app": app, "version": ver, "platform": platform, "file": n, "url": url, "size": size }))
+    }).collect();
+    serde_json::Value::Array(list)
+}
 pub async fn download(st: &AppState, path: &str) -> Option<Response> {
     let name = path.strip_prefix("/indir/")?;
     let name = percent_encoding::percent_decode_str(name).decode_utf8_lossy().to_string();
