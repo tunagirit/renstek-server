@@ -15,7 +15,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const activity = require('./lib/activity');
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const APPS_DIR = path.resolve(process.env.APPS_DIR || path.join(__dirname, '..'));

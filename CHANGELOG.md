@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü
 
+## [1.1.1] – 2026-12-15
+
+### Değişenler
+- Etkinlik günlüğündeki ödeme kayıtlarında, kişi kişi alınan ödemelerde kişinin adı, eşit bölünen ödemelerde "Eşit pay" yazar
+
 ## [1.1.0] – 2026-12-15
 
 ### Eklenenler
