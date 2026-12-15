@@ -40,8 +40,10 @@ jobs:
           latest="$(ver < CHANGELOG.md)"
           for v in $(grep -oP '^## \[\K[0-9][0-9.]*(?=\])' CHANGELOG.md | tac); do
             if gh release view "v$v" >/dev/null 2>&1; then echo "v$v zaten var"; continue; fi
-            target=""
-            for c in $(git rev-list HEAD); do
+            # sürüm numaraları yeniden düzenlendiğinde eski sürümlerin commit'leri bu dosyada
+            target="$(awk -v v="$v" '$1 == v { print $2; exit }' .github/surum-commitleri.txt 2>/dev/null || true)"
+            [ -z "$target" ] || git cat-file -e "$target^{commit}" 2>/dev/null || target=""
+            [ -n "$target" ] || for c in $(git rev-list HEAD); do
               if [ "$(git show "$c:CHANGELOG.md" 2>/dev/null | ver)" = "$v" ]; then target="$c"; break; fi
             done
             [ -n "$target" ] || target="$(git rev-parse HEAD)"
