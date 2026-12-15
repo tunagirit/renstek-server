@@ -3,6 +3,8 @@
    - Uygulama Renstek Server'dan açıldıysa (aynı adreste /api/health
      cevap veriyorsa) verileri sunucudan alır, değişiklikleri gönderir,
      başka cihazlardaki değişiklikleri anında uygular.
+   - data-ro ile verilen anahtarlar (ör. işletme kurulumu) yalnızca okunur:
+     sunucudan alınır, cihazdan asla gönderilmez.
    - GitHub Pages ya da dosyadan açıldıysa hiçbir şey yapmaz (demo modu).
    - Bağlantı koparsa değişiklikler tarayıcıda bekler, bağlantı gelince
      gönderilir. Aynı anda yapılan değişiklikler birleştirilir.
@@ -12,6 +14,8 @@
   'use strict';
   const KEYS = (document.currentScript && document.currentScript.dataset.keys || '').split(',').map(s => s.trim()).filter(Boolean);
   const APP = (document.currentScript && document.currentScript.dataset.app) || 'app';
+  const RO = (document.currentScript && document.currentScript.dataset.ro || '').split(',').map(s => s.trim()).filter(Boolean);
+  const ALL = KEYS.concat(RO);
   const META = k => '__rs_meta:' + k;
   const store = window.localStorage;
   const rawSet = Storage.prototype.setItem;
@@ -19,6 +23,7 @@
   const CLIENT = (() => { let id = sessionStorage.getItem('__rs_client'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('__rs_client', id); } return id; })();
   const S = { mode: 'demo', online: false, pending: new Set(), meta: {}, chain: {}, timers: {}, listeners: new Set() };
   const api = { mode: () => S.mode, online: () => S.online, onStatus: fn => S.listeners.add(fn), ready: null, flush: () => Promise.all(KEYS.map(k => queue(k))) };
+  api.ro = RO.slice();
   window.RenstekSync = api;
 
   const offlineHost = /(^|\.)github\.io$/i.test(location.hostname) || location.protocol === 'file:';
@@ -114,8 +119,21 @@
   }
   function retryLater(k) { S.pending.add(k); status(); clearTimeout(S.timers[k]); S.timers[k] = setTimeout(() => queue(k), 4000); }
 
+  // Salt okunur anahtar: sunucudaki hali aynen alınır; sunucuda yoksa cihazdan da silinir.
+  async function pullRO(k) {
+    let res;
+    try { res = await req('GET', `/api/docs/${encodeURIComponent(k)}`); } catch (e) { setOnline(false); return; }
+    setOnline(true);
+    if (res.status !== 200 || !res.body) return;
+    const text = res.body.data == null ? null : JSON.stringify(res.body.data);
+    S.meta[k] = { version: res.body.version || 0, snap: text }; saveMeta(k);
+    const old = rawGet.call(store, k);
+    if (text == null) { if (old != null) { store.removeItem(k); if (S.booted) window.dispatchEvent(new StorageEvent('storage', { key: k, oldValue: old, newValue: null, storageArea: store, url: location.href })); } }
+    else writeLocal(k, text);
+  }
   // Sunucudaki yeni sürümü çeker; bekleyen yerel değişiklik varsa üzerine uygular.
   async function pull(k) {
+    if (RO.includes(k)) return pullRO(k);
     let res;
     try { res = await req('GET', `/api/docs/${encodeURIComponent(k)}`); } catch (e) { setOnline(false); return; }
     setOnline(true);
@@ -135,8 +153,8 @@
   /* ---------- canlı olaylar ---------- */
   function listen() {
     const es = new EventSource(`/api/events?app=${encodeURIComponent(APP)}&client=${CLIENT}`);
-    es.addEventListener('hello', e => { setOnline(true); const d = JSON.parse(e.data); KEYS.forEach(k => { const s = (d.docs || []).find(x => x.key === k); if (!s || s.version !== S.meta[k].version || S.pending.has(k)) S.chain[k] = (S.chain[k] || Promise.resolve()).then(() => sync(k)).then(() => pull(k)).catch(() => {}); }); });
-    es.addEventListener('doc', e => { const d = JSON.parse(e.data); if (!KEYS.includes(d.key) || d.client === CLIENT || d.version === S.meta[d.key].version) return; S.chain[d.key] = (S.chain[d.key] || Promise.resolve()).then(() => pull(d.key)).catch(() => {}); });
+    es.addEventListener('hello', e => { setOnline(true); const d = JSON.parse(e.data); RO.forEach(k => { const s = (d.docs || []).find(x => x.key === k); if ((s ? s.version : 0) !== S.meta[k].version) S.chain[k] = (S.chain[k] || Promise.resolve()).then(() => pull(k)).catch(() => {}); }); KEYS.forEach(k => { const s = (d.docs || []).find(x => x.key === k); if (!s || s.version !== S.meta[k].version || S.pending.has(k)) S.chain[k] = (S.chain[k] || Promise.resolve()).then(() => sync(k)).then(() => pull(k)).catch(() => {}); }); });
+    es.addEventListener('doc', e => { const d = JSON.parse(e.data); if (!ALL.includes(d.key) || d.client === CLIENT || d.version === S.meta[d.key].version) return; S.chain[d.key] = (S.chain[d.key] || Promise.resolve()).then(() => pull(d.key)).catch(() => {}); });
     es.onerror = () => setOnline(false);
   }
   addEventListener('online', () => KEYS.forEach(queue));
@@ -166,8 +184,8 @@
     } catch (e) {}
     if (!h || h.app !== 'renstek-server') return; // demo modu
     S.mode = 'server'; S.online = true;
-    KEYS.forEach(k => { S.meta[k] = loadMeta(k); });
-    await Promise.all(KEYS.map(k => pull(k)));
+    ALL.forEach(k => { S.meta[k] = loadMeta(k); });
+    await Promise.all(ALL.map(k => pull(k)));
     S.booted = true;
     listen(); status();
     // Açılıştan önce bekleyen yerel değişiklikleri gönder

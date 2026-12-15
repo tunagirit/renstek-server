@@ -6,11 +6,12 @@ const fs = require('node:fs'), path = require('node:path');
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', '..'));
 const sync = fs.readFileSync(path.join(__dirname, '..', 'client', 'renstek-sync.js'), 'utf8').trim();
 const APPS = { 'renstek-pms': ['renstek-pms-v1'], 'renstek-pos': ['renstek-pos-v1', 'renstek-pms-v1'], 'renstek-posm': ['renstek-pos-v1', 'renstek-pms-v1'] };
+const RO = ['renstek-setup-v1'];   // işletme kurulumu: cihazlar yalnızca okur
 const START = '<!-- renstek-sync:start -->', END = '<!-- renstek-sync:end -->';
 for (const [app, keys] of Object.entries(APPS)) {
   const file = path.join(dir, app, 'index.html');
   let s = fs.readFileSync(file, 'utf8');
-  const block = `${START}\n<script data-app="${app}" data-keys="${keys.join(',')}">\n${sync}\n</script>\n${END}\n`;
+  const block = `${START}\n<script data-app="${app}" data-keys="${keys.join(',')}" data-ro="${RO.join(',')}">\n${sync}\n</script>\n${END}\n`;
   if (s.includes(START)) s = s.replace(new RegExp(START + '[\\s\\S]*?' + END + '\\n'), () => block);
   else {
     // Uygulamanın ana betiğinin hemen önüne ekle ve betiği eşitleme hazır olunca çalıştır

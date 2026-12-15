@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.2-455a64?style=for-the-badge" alt="v1.0.2">
+  <img src="https://img.shields.io/badge/version-v1.1.0-455a64?style=for-the-badge" alt="v1.1.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Node.js-22.13+-455a64?style=for-the-badge" alt="Node.js 22.13+">
@@ -99,6 +99,7 @@ Kurulumun yazdığı adresi (ör. `http://192.168.1.40:3000/`) aynı ağdaki her
 | Kim | Adres |
 |---|---|
 | Ana sayfa (durum, bağlı cihazlar, yedek) | `http://<sunucu>:3000/` |
+| İşletme kurulumu (yönetici) | `http://<sunucu>:3000/kurulum` |
 | Resepsiyon — Renstek PMS | `http://<sunucu>:3000/renstek-pms/` |
 | Kasa — Renstek POS | `http://<sunucu>:3000/renstek-pos/` |
 | Garson telefonu — Renstek POSM | `http://<sunucu>:3000/renstek-posm/` |
@@ -111,6 +112,22 @@ Uygulamalar telefona ve bilgisayara uygulama gibi yüklenebilir (PWA). Tarayıc�
 3. **Enabled** seçip tarayıcıyı yeniden başlatın
 
 Artık adres çubuğunda yükle simgesi ve uygulamalardaki **Yükle** düğmesi görünür. iPhone'da bu ayar gerekmez: Safari → Paylaş → **Ana Ekrana Ekle**.
+
+## İşletme kurulumu
+Sunucu ilk kurulduğunda **kurulum modunda** açılır: ana sayfada **Kurulum modu** kartı görünür. `http://<sunucu>:3000/kurulum` adresindeki sihirbazla işletmenizi tasarlayın; kaydettiğinizde sunucuya bağlı tüm PMS, POS ve garson telefonları birkaç saniye içinde bu kuruluma geçer.
+
+<p align="center"><img src="docs/kurulum.png" width="760" alt="İşletme kurulumu: katları blok blok çizme"></p>
+
+1. **İşletme:** otel, restoran / kafe ya da otel + restoran; ad, şehir, yıldız, giriş-çıkış saatleri.
+2. **Oda tipleri:** ad, kapasite, gecelik fiyat. Her tip kat planında kendi renginde görünür.
+3. **Katlar:** her kat kare kare bir zemindir. Oda, koridor, ortak alan, merdiven, asansör ve duvar bloklarını dokunarak ya da sürükleyerek yerleştirin. Tek seferde sürüklediğiniz bloklar tek oda olur; var olan bir odanın üzerinden başlarsanız oda büyür. **Seç / düzenle** ile odanın numarasını, tipini ve özelliklerini değiştirin. Bir katı bitirince **Bu katı kopyala** ile üst katları oluşturun (oda numaraları yeni kata göre verilir).
+4. **Restoran:** satış noktaları, alanlar, masa ön eki, ilk numara, masa ve kişi sayısı. Otelde **oda servisi** isteğe bağlıdır.
+5. **Garsonlar:** isim ve 4 haneli PIN. Garsonlar telefonda bu PIN'le girer.
+6. **Kaydet:** eksikler listelenir. İlk kurulumda demo veriler silinir ve gerçek kullanıma geçilir; sonraki düzenlemelerde satış ve rezervasyonlar korunur.
+
+- Kurulum **yönetici şifresiyle** korunur (ilk kayıtta belirlenir). Şifreyi unutursanız sunucuda: `cd ~/renstek/renstek-server && node --disable-warning=ExperimentalWarning tools/reset-pass.js`
+- Gün içinde ek masa gerekirse kurulumu değiştirmeye gerek yok: POS ve garson telefonundaki **Ek masa** ile isim ve kişi sayısı verip anında açılır. Geçici masalar hesap kapanınca kalkar.
+- Kurulum yapılmadıkça uygulamalar demo verilerle çalışır.
 
 ## İşlem kayıtları
 Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kaydeder. Ana sayfadaki **İşlem kayıtları** kartından ya da `http://<sunucu>:3000/kayitlar` adresinden açılır.
@@ -158,12 +175,12 @@ node --disable-warning=ExperimentalWarning tools/restore.js ~/renstek/data/backu
 Windows'ta: `cd C:\Renstek\renstek-server` ve (Node.js kurulumla geldiyse `node` yerine `C:\Renstek\node\node.exe`) `node tools\restore.js C:\Renstek\data\backups\renstek-2026-12-14.json`. Ardından sunucuyu başlatın; cihazlar geri yüklenen veriyi kendiliğinden alır.
 
 ## Güvenlik
-Bu sürüm **yalnızca güvenilir yerel ağ** içindir: henüz kullanıcı girişi yoktur ve ağdaki herkes verilere erişebilir.
+Bu sürüm **yalnızca güvenilir yerel ağ** içindir. İşletme kurulumu yönetici şifresiyle korunur; diğer veriler için henüz kullanıcı girişi yoktur ve ağdaki herkes verilere erişebilir.
 
 - Sunucuyu internete açmayın (modemde port yönlendirmesi yapmayın).
 - Misafir Wi-Fi'si varsa işletme ağından ayrı tutun; garson telefonları ve kasa işletme ağına bağlansın.
 
-Kullanıcı girişi ve roller sonraki sürümde gelecek.
+Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 
 ## Sorun giderme
 | Belirti | Çözüm |
@@ -190,6 +207,9 @@ Kullanıcı girişi ve roller sonraki sürümde gelecek.
 | GET | `/api/log` | İşlem kayıtları — `from`, `to` (ms), `app`, `who`, `q`, `limit`, `offset` |
 | GET | `/api/log/csv` | Aynı filtrelerle CSV (Excel) |
 | GET | `/api/log/meta` | Kayıt sayısı, en eski kayıt, saklama süresi, personel listesi |
+| GET | `/api/setup` | Kurulum durumu (`done`, `hasPass`) |
+| POST | `/api/setup/login` | `{ pass }` — yönetici şifresini doğrular |
+| POST | `/api/setup/password` | `{ pass }` — şifre belirler / değiştirir (şifre varsa `X-Renstek-Admin` başlığı gerekir) |
 | PUT | `/api/settings` | `{ logRetentionDays: 7 \| 30 \| 90 \| 365 \| 0 }` |
 | DELETE | `/api/log` | Tüm işlem kayıtlarını sil |
 

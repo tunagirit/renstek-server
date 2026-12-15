@@ -15,7 +15,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const activity = require('./lib/activity');
 
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const APPS_DIR = path.resolve(process.env.APPS_DIR || path.join(__dirname, '..'));
@@ -100,6 +100,40 @@ function logQuery(sp) {
 }
 const csvCell = v => { const s = String(v == null ? '' : v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const APP_NAMES = { pos: 'POS', pms: 'PMS', server: 'Sunucu' };
+
+/* ---------- işletme kurulumu (otel katları, satış noktaları, masalar, personel) ----------
+   Kurulum renstek-setup-v1 belgesinde durur; cihazlar yalnızca okur ve kendi verilerine uygular.
+   Yönetici şifresi belirlendikten sonra kurulumu yalnızca şifreyi bilen değiştirebilir. */
+const SETUP_KEY = 'renstek-setup-v1';
+const hashPass = (pass, salt) => crypto.scryptSync(String(pass), salt, 32).toString('hex');
+const hasPass = () => !!getSetting('adminPass', null);
+function passOk(pass) {
+  const p = getSetting('adminPass', null);
+  if (!p) return true;
+  if (typeof pass !== 'string' || !pass) return false;
+  const a = Buffer.from(hashPass(pass, p.salt), 'hex'), b = Buffer.from(p.hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const fails = new Map(); // IP → { n, t } (art arda yanlış şifre denemelerini yavaşlatır)
+function tooMany(req) { const f = fails.get(req.socket.remoteAddress); return f && f.n >= 5 && Date.now() - f.t < 5 * 6e4; }
+function failed(req) { const ip = req.socket.remoteAddress, f = fails.get(ip); fails.set(ip, { n: f && Date.now() - f.t < 5 * 6e4 ? f.n + 1 : 1, t: Date.now() }); if (fails.size > 500) fails.delete(fails.keys().next().value); }
+function adminCheck(req, res) {
+  if (!hasPass()) return true;
+  if (tooMany(req)) { send(res, 429, { error: 'Çok fazla yanlış deneme. 5 dakika sonra tekrar deneyin.' }); return false; }
+  const h = req.headers['x-renstek-admin'];
+  let pass = ''; try { pass = h ? decodeURIComponent(h) : ''; } catch (e) {}
+  if (passOk(pass)) { fails.delete(req.socket.remoteAddress); return true; }
+  failed(req); send(res, 401, { error: 'Yönetici şifresi yanlış' }); return false;
+}
+function setupInfo() {
+  const r = qGet.get(SETUP_KEY); let d = null; try { d = r && JSON.parse(r.data); } catch (e) {}
+  return { done: !!(d && d.done), hasPass: hasPass(), version: r ? r.version : 0, updated: r ? r.updated : 0, name: d && d.name || '', biz: d && d.biz || '' };
+}
+function setupSummary(d) {
+  const rooms = (d.floors || []).reduce((a, f) => a + Object.keys(f.rooms || {}).length, 0);
+  const tables = (d.outlets || []).reduce((a, o) => a + (o.areas || []).reduce((b, x) => b + (+x.cnt || 0), 0), 0);
+  return [d.biz !== 'rest' ? `${(d.floors || []).length} kat, ${rooms} oda` : '', d.biz !== 'hotel' ? `${(d.outlets || []).length} satış noktası, ${tables} masa` : '', `${(d.staff || []).length} garson`].filter(Boolean).join(' · ');
+}
 
 /* ---------- canlı bağlantılar (SSE) ---------- */
 const clients = new Set();
@@ -201,6 +235,24 @@ async function api(req, res, url) {
     }
   }
 
+  if (parts[1] === 'setup') {
+    if (parts.length === 2 && req.method === 'GET') return send(res, 200, setupInfo());
+    if (parts[2] === 'login' && req.method === 'POST') {
+      if (tooMany(req)) return send(res, 429, { error: 'Çok fazla yanlış deneme. 5 dakika sonra tekrar deneyin.' });
+      let body = {}; try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) {}
+      if (passOk(body.pass)) { fails.delete(req.socket.remoteAddress); return send(res, 200, { ok: true }); }
+      failed(req); return send(res, 401, { error: 'Yönetici şifresi yanlış' });
+    }
+    if (parts[2] === 'password' && req.method === 'POST') {
+      if (!adminCheck(req, res)) return;
+      let body = {}; try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) {}
+      if (typeof body.pass !== 'string' || body.pass.length < 4 || body.pass.length > 200) return send(res, 400, { error: 'Şifre en az 4 karakter olmalı' });
+      const salt = crypto.randomBytes(16).toString('hex');
+      setSetting('adminPass', { salt, hash: hashPass(body.pass, salt) });
+      return send(res, 200, { ok: true });
+    }
+  }
+
   if (parts[1] === 'docs' && parts.length === 2 && req.method === 'GET')
     return send(res, 200, qMeta.all());
 
@@ -212,6 +264,7 @@ async function api(req, res, url) {
       if (!r) return send(res, 200, { key, version: 0, data: null }); // henüz kayıt yok
       return send(res, 200, `{"key":${JSON.stringify(r.key)},"version":${r.version},"updated":${r.updated},"data":${r.data}}`);
     }
+    if (key === SETUP_KEY && req.method !== 'GET' && !adminCheck(req, res)) return;
     if (req.method === 'PUT') {
       let body;
       try { body = JSON.parse(await readBody(req)); } catch (e) { return send(res, e.code || 400, { error: e.code === 413 ? 'Veri çok büyük' : 'Geçersiz JSON' }); }
@@ -226,6 +279,10 @@ async function api(req, res, url) {
       if (!ok) return send(res, 409, `{"error":"Çakışma","key":${JSON.stringify(key)},"version":${r ? r.version : 0},"data":${r ? r.data : 'null'}}`);
       broadcast('doc', { key, version: r.version, client });
       if (cur) recordActivity(key, cur.data, body.data, client);
+      if (key === SETUP_KEY) {
+        try { qLogIns.run(now, 'server', 'setup', 'Yönetici', '', 'İşletme kurulumu kaydedildi', setupSummary(body.data), '', client, ('yönetici işletme kurulumu kaydedildi ' + setupSummary(body.data)).toLocaleLowerCase('tr')); broadcast('log', { added: 1 }, c => c.app === 'log' || c.app === 'home'); } catch (e) {}
+        broadcast('setup', setupInfo());
+      }
       return send(res, 200, { key, version: r.version, updated: r.updated });
     }
     if (req.method === 'DELETE') {
@@ -270,9 +327,14 @@ function serveStatic(req, res, url) {
   return true;
 }
 
+const SETUP_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>';
 const LOG_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
 function home(req, res) {
-  const port = PORT, ips = lanAddresses(), docs = qMeta.all(), logStats = qLogStats.get();
+  const port = PORT, ips = lanAddresses(), docs = qMeta.all(), logStats = qLogStats.get(), su = setupInfo();
+  const BIZ = { hotel: 'Otel', rest: 'Restoran / kafe', both: 'Otel + restoran' };
+  const setupCard = su.done
+    ? `<a class="app" href="/kurulum" style="margin-top:16px"><span class="lg">${SETUP_ICON}</span><span><b>İşletme kurulumu</b><small>${esc(su.name || 'İşletme')} · ${BIZ[su.biz] || ''} · katlar, masalar ve personeli düzenle</small></span></a>`
+    : `<a class="app setup" href="/kurulum"><span class="lg">${SETUP_ICON}</span><span><b>Kurulum modu: işletmenizi tasarlayın</b><small>Otel katlarını blok blok çizin, satış noktalarını, masaları ve garsonları ekleyin. Kurulum bitene kadar uygulamalar demo verilerle açılır.</small></span><span class="go">Başla →</span></a>`;
   const host = req.headers.host || `localhost:${port}`;
   const appRows = Object.entries(APPS).map(([id, n]) => {
     const ok = fs.existsSync(path.join(APPS_DIR, id, 'index.html'));
@@ -286,9 +348,10 @@ main{max-width:640px;margin:0 auto;padding:32px 18px}.hd{display:flex;align-item
 .app img,.app .lg{width:40px;height:40px;border-radius:9px;flex:none}.app .lg{display:grid;place-items:center;background:#fff0e6;color:#e05a0c}.app b{display:block}.app small{color:#5b6472;font-size:12.5px}
 .card{border:1px solid #e3e7ed;border-radius:10px;background:#fff;padding:14px 16px;margin-top:16px;font-size:14px}.card h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:#5b6472}
 table{width:100%;border-collapse:collapse;font-size:13px}td{padding:5px 0;border-top:1px solid rgba(127,127,127,.2)}td.r{text-align:right}
+.app.setup{border:1.5px solid #F26B1F;background:#fff7f1;margin-bottom:22px}.app.setup .go{margin-left:auto;color:#e05a0c;font-weight:600;white-space:nowrap}@media (prefers-color-scheme:dark){.app.setup{background:#24160d!important;border-color:#F26B1F!important}}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#15803d;margin-right:6px}a.btn{display:inline-block;margin-top:10px;color:#e05a0c;font-weight:600}</style></head>
-<body><main><div class="hd"><img src="/assets/icon.svg" alt=""><div><h1>renstek <span>server</span></h1><p class="m" style="margin:2px 0 0"><span class="dot"></span>Çalışıyor · v${VERSION} · <span id="cl">${clients.size}</span> bağlı cihaz</p></div></div><div style="height:22px"></div>
-${appRows}
+<body><main>${su.done ? '' : setupCard}<div class="hd"><img src="/assets/icon.svg" alt=""><div><h1>renstek <span>server</span></h1><p class="m" style="margin:2px 0 0"><span class="dot"></span>Çalışıyor · v${VERSION} · <span id="cl">${clients.size}</span> bağlı cihaz</p></div></div><div style="height:22px"></div>
+${appRows}${su.done ? setupCard : ''}
 <div class="card"><h2>Bu ağdan bağlanmak için</h2>${ips.length ? ips.map(ip => `<div>http://${esc(ip)}:${port}/</div>`).join('') : 'Ağ adresi bulunamadı'}<div class="m" style="margin:6px 0 0">Telefon ve bilgisayarlar bu sunucuyla aynı ağda (Wi-Fi veya kablo) olmalı.</div></div>
 <a class="app" href="/kayitlar" style="margin-top:16px"><span class="lg">${LOG_ICON}</span><span><b>İşlem kayıtları</b><small>${logStats.count.toLocaleString('tr-TR')} kayıt · saklama: ${RETENTION[retention()]} · kim, ne zaman, ne sipariş etti</small></span></a>
 <div class="card"><h2>Sunucu</h2>${esc(os.hostname())} · ${esc(PLATFORM)} · Node.js ${process.versions.node}<div class="m" style="margin:6px 0 0">Veriler: ${esc(DATA_DIR)}</div></div>
@@ -303,6 +366,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname === '/' || url.pathname === '/index.html') return home(req, res);
+    if (url.pathname === '/kurulum' || url.pathname === '/kurulum/') return fs.readFile(path.join(__dirname, 'web', 'kurulum.html'), (e, b) => e ? send(res, 500, 'kurulum.html bulunamadı', 'text/plain; charset=utf-8') : send(res, 200, b, 'text/html; charset=utf-8'));
     if (url.pathname === '/kayitlar' || url.pathname === '/kayitlar/') return fs.readFile(path.join(__dirname, 'web', 'kayitlar.html'), (e, b) => e ? send(res, 500, 'kayitlar.html bulunamadı', 'text/plain; charset=utf-8') : send(res, 200, b, 'text/html; charset=utf-8'));
     if (url.pathname === '/favicon.ico') { res.writeHead(302, { Location: '/assets/icon.svg' }); return res.end(); }
     if (url.pathname.startsWith('/assets/')) return serveOwn(res, url);

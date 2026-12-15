@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## [1.1.0] – 2026-12-15
+
+### Eklenenler
+- **Kurulum modu:** sunucu ilk kurulduğunda ana sayfada **Kurulum modu** kartı çıkar. `http://<sunucu>:3000/kurulum` adresindeki adım adım sihirbazla işletme tasarlanır; kaydedilince sunucuya bağlı tüm PMS, POS ve garson telefonları birkaç saniye içinde bu kuruluma geçer
+- **İşletme türü:** otel, restoran / kafe ya da otel + restoran; işletme adı, şehir, yıldız, giriş-çıkış saatleri
+- **Katları blok blok çizme:** her kat kare kare bir zemin; oda, koridor, ortak alan, merdiven, asansör ve duvar blokları dokunarak ya da sürükleyerek yerleştirilir. Tek seferde sürüklenen bloklar tek oda olur, var olan odanın üzerinden başlanırsa oda büyür. Odalar otomatik numaralanır; numara, tip ve özellikler (deniz manzarası, balkon, jakuzi…) düzenlenir. **Bu katı kopyala** ile üst katlar hızlıca oluşturulur; geri al / yinele (Ctrl+Z), zemin boyutu, yakınlaştırma
+- **Oda tipleri:** ad, kapasite ve gecelik fiyat; kat planında her tip kendi renginde
+- **Restoran:** satış noktaları (restoran, bar, kafe), alanlar, masa ön eki, ilk numara, masa ve kişi sayısı; otel için oda servisi
+- **Garsonlar:** isim ve 4 haneli PIN (boş olanlara rastgele PIN verilebilir)
+- **Gerçek kullanıma geçiş:** ilk kurulumda demo adisyonlar, raporlar, rezervasyonlar ve bakım kayıtları silinir; menü örnekle ya da boş başlar. Sonraki düzenlemelerde veriler korunur, açık adisyonu olan masalar kaldırılmaz
+- **Yönetici şifresi:** kurulum şifreyle korunur; art arda 5 yanlış denemede 5 dakika beklenir. Unutulursa `node tools/reset-pass.js` ile sıfırlanır
+- İşlem kayıtlarına "İşletme kurulumu kaydedildi" (özetiyle) ve gün içinde eklenen ek masalar düşer
+
+### Değişenler
+- Eşitleme katmanı salt okunur anahtarları destekler (`data-ro`): işletme kurulumu cihazlardan değiştirilemez, yalnızca sunucudan okunur
+- İşlem kayıtlarında kurulumdan gelen satış noktası adları ve kaldırılmış geçici masaların adı doğru görünür
+
 ## [1.0.2] – 2026-12-14
 
 ### Eklenenler

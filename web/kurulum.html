@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İşletme kurulumu · Renstek Server</title>
+<link rel="icon" href="/assets/icon.svg">
+<meta name="theme-color" content="#F26B1F">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f7f8fa;--s:#fff;--s2:#f1f3f6;--fg:#111827;--mute:#5b6472;--line:#e3e7ed;--pri:#e05a0c;--pri-c:#fff0e6;--ok:#15803d;--ok-c:#e7f6ec;--err:#b42318;--err-c:#fdecec;
+  --grid:#e6e9ee;--b-c:#e4e8ee;--b-o:#dbe8fb;--b-w:#4b5563;--b-s:#cfd5dd;--b-e:#d7dbe2;--edge:#1f2937}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--s:#141a22;--s2:#1b2230;--fg:#e6e9ef;--mute:#97a0ae;--line:#242c38;--pri:#ff8a3d;--pri-c:#3a1f0e;--ok:#4ade80;--ok-c:#12301d;--err:#ff8a80;--err-c:#3b1514;
+  --grid:#1f2733;--b-c:#252e3b;--b-o:#1c2c46;--b-w:#8b95a5;--b-s:#323c4b;--b-e:#2c3442;--edge:#cfd6e0}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--fg);font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:20px 18px 80px}
+a{color:inherit}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}.hd img{width:40px;height:40px}
+.hd h1{font-family:"Space Grotesk",Inter,sans-serif;font-size:22px;font-weight:600;margin:0;letter-spacing:-.02em}
+.hd .sub{color:var(--mute);font-size:13px}.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--s2);color:var(--mute)}
+.pill.warn{background:var(--pri-c);color:var(--pri)}.pill.ok{background:var(--ok-c);color:var(--ok)}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.steps{position:sticky;top:14px;display:flex;flex-direction:column;gap:4px}
+.steps button{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;border:0;background:transparent;color:inherit;padding:9px 10px;border-radius:9px;cursor:pointer}
+.steps button .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--s2);color:var(--mute);flex:none}
+.steps button.on{background:var(--s);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:600}.steps button.on .n{background:var(--pri);color:#fff}
+.steps button.bad .n{background:var(--err-c);color:var(--err)}
+.steps small{display:block;color:var(--mute);font-size:11.5px;font-weight:400}
+.card{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:17px;margin:0 0 4px;font-weight:650;letter-spacing:-.01em}.card .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px;line-height:1.45}
+.card h3{font-size:12.5px;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:600}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--mute);font-weight:550}
+input,select{font:inherit;font-size:14px;color:var(--fg);background:var(--s);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+input:focus,select:focus{outline:2px solid var(--pri);outline-offset:-1px;border-color:transparent}
+input.bad{border-color:var(--err);background:var(--err-c)}
+.btn{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);background:var(--s);color:inherit;border-radius:8px;padding:8px 13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--s2)}.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.btn.pri:hover{filter:brightness(1.05)}
+.btn.err{color:var(--err)}.btn.sm{font-size:12.5px;padding:5px 9px}.btn:disabled{opacity:.45;cursor:default}
+.btn.lg{font-size:15px;padding:11px 18px}
+.ib{border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:7px;padding:6px;display:inline-grid;place-items:center}.ib:hover{background:var(--s2);color:var(--fg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.biz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.biz button{font:inherit;color:inherit;text-align:left;border:1.5px solid var(--line);background:var(--s);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.biz button b{font-size:15px}.biz button span{color:var(--mute);font-size:12.5px;line-height:1.4}
+.biz button.on{border-color:var(--pri);background:var(--pri-c)}
+.biz svg{width:26px;height:26px;color:var(--pri)}
+.stars button{border:0;background:transparent;cursor:pointer;font-size:22px;color:var(--line);padding:0 1px}.stars button.on{color:#f59e0b}
+table.t{width:100%;border-collapse:collapse}table.t th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:4px 6px}
+table.t td{padding:4px 6px;border-top:1px solid var(--line)}table.t input{width:100%}
+.sw{width:18px;height:18px;border-radius:5px;display:inline-block;vertical-align:middle}
+/* tasarımcı */
+.floors{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.floors .fl{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--s);color:inherit;border-radius:8px;padding:6px 11px;cursor:pointer}
+.floors .fl.on{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+.floors .fl small{opacity:.7;margin-left:4px;font-size:11.5px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tool{font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:var(--s);color:inherit;border-radius:9px;padding:6px 10px;cursor:pointer}
+.tool.on{border-color:var(--pri);background:var(--pri-c);font-weight:600}
+.tool i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1px solid rgba(0,0,0,.12)}
+.types{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.types .ty{font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--s);color:inherit;border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
+.types .ty.on{border-color:var(--fg);font-weight:600}
+.dz{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
+.canvas{background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;max-height:72vh}
+.canvas svg{display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;background:var(--s)}
+.canvas svg.sel{cursor:pointer}
+.side{display:flex;flex-direction:column;gap:12px}
+.side .card{margin:0;padding:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--s);color:inherit;border-radius:999px;padding:4px 10px;cursor:pointer}
+.chip.on{background:var(--pri-c);border-color:var(--pri);color:var(--pri);font-weight:600}
+.hint{color:var(--mute);font-size:12.5px;line-height:1.45}
+.stat{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:10px}.stat b{color:var(--fg)}
+/* restoran */
+.outlet{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--s)}
+.outlet .oh{display:flex;gap:8px;align-items:center;margin-bottom:8px}.outlet .oh input{font-weight:600;font-size:15px;flex:1}
+.tbls{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.tbls span{font-size:11.5px;padding:2px 7px;border-radius:6px;background:var(--s2);color:var(--mute)}
+/* özet */
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.sum div{background:var(--s2);border-radius:10px;padding:12px}.sum b{display:block;font-size:22px;font-weight:650}.sum span{color:var(--mute);font-size:12.5px}
+.issues{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:6px}
+.issues li{background:var(--err-c);color:var(--err);border-radius:8px;padding:8px 12px;font-size:13.5px;cursor:pointer}
+.okbox{background:var(--ok-c);color:var(--ok);border-radius:8px;padding:10px 12px;font-size:13.5px;margin-bottom:14px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer}
+.check input{margin-top:2px;width:17px;height:17px;accent-color:var(--pri)}.check b{display:block;font-weight:600}.check span{color:var(--mute);font-size:12.5px}
+.foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.lock{max-width:380px;margin:60px auto}.lock .card{padding:22px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;opacity:0;transition:.2s;pointer-events:none;z-index:50;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.mod{position:fixed;inset:0;background:rgba(15,20,30,.45);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:40;padding:16px}
+.mod .card{width:min(440px,100%);margin:0}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}.steps{position:static;flex-direction:row;overflow-x:auto}.steps button{white-space:nowrap}.steps small{display:none}
+  .dz{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.biz{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+  <div class="hd">
+    <a href="/"><img src="/assets/icon.svg" alt="Renstek Server"></a>
+    <div><h1>İşletme kurulumu</h1><div class="sub"><a href="/">Renstek Server</a> · otel katları, satış noktaları, masalar ve personel</div></div>
+    <span class="sp"></span><span id="state"></span>
+  </div>
+  <div id="app"><div class="card">Yükleniyor…</div></div>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+const KEY = 'renstek-setup-v1', DRAFT = 'renstek-setup-draft', PASS = 'renstek-admin';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const clone = o => JSON.parse(JSON.stringify(o));
+const money = v => '₺' + (+v || 0).toLocaleString('tr-TR');
+const FEATS = [['sea', 'Deniz manzarası'], ['balcony', 'Balkon'], ['jacuzzi', 'Jakuzi'], ['access', 'Engelli erişimi'], ['connect', 'Bağlantılı oda'], ['kitchen', 'Mutfak'], ['pet', 'Evcil hayvan'], ['smoke', 'Sigara içilebilir']];
+const COLORS = ['#F26B1F', '#2563eb', '#16a34a', '#9333ea', '#db2777', '#0891b2', '#ca8a04', '#64748b', '#dc2626', '#0d9488'];
+const TOOLS = [
+  ['room', 'Oda', ''], ['c', 'Koridor', 'var(--b-c)'], ['o', 'Ortak alan', 'var(--b-o)'], ['s', 'Merdiven', 'var(--b-s)'],
+  ['e', 'Asansör', 'var(--b-e)'], ['w', 'Duvar', 'var(--b-w)'], ['erase', 'Silgi', 'transparent'], ['select', 'Seç / düzenle', 'transparent']
+];
+const BIZ = {
+  hotel: { n: 'Otel', d: 'Odalar, rezervasyon, kat hizmetleri. Oda servisi POS üzerinden.', i: '<path d="M3 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16M16 9h3a2 2 0 0 1 2 2v10M3 21h18M7 7h2M7 11h2M7 15h2M11 7h1M11 11h1M11 15h1"/>' },
+  rest: { n: 'Restoran / kafe', d: 'Satış noktaları, masalar, garson telefonları ve mutfak fişi.', i: '<path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2 1.5-3 4-3 7s1 4 3 4"/>' },
+  both: { n: 'Otel + restoran', d: 'İkisi birden: odaya yazma, oda servisi ve otel restoranları.', i: '<path d="M3 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h18M7 7h2M7 11h2M7 15h2M17 21v-9M15 12v-4a2 2 0 0 1 4 0v4z"/>' }
+};
+const STEPS = [
+  { id: 'biz', n: 'İşletme', d: 'Tür ve bilgiler' },
+  { id: 'types', n: 'Oda tipleri', d: 'Kapasite ve fiyat', hotel: true },
+  { id: 'floors', n: 'Katlar', d: 'Blok blok çizim', hotel: true },
+  { id: 'rest', n: 'Restoran', d: 'Satış noktası ve masalar', rest: true },
+  { id: 'staff', n: 'Garsonlar', d: 'İsim ve PIN' },
+  { id: 'save', n: 'Kaydet', d: 'Kontrol ve uygula' }
+];
+const hotel = () => C.biz !== 'rest', rest = () => C.biz !== 'hotel';
+const steps = () => STEPS.filter(s => (!s.hotel || hotel()) && (!s.rest || rest()));
+
+/* ---------- varsayılanlar ---------- */
+function sampleFloor(fn) {
+  const f = { w: 20, h: 7, cells: {}, rooms: {} };
+  for (let y = 2; y <= 4; y++) { f.cells['0,' + y] = 's'; f.cells['1,' + y] = 'e'; }
+  for (let x = 2; x < 20; x++) f.cells[x + ',3'] = 'c';
+  let n = 1;
+  for (const [y0, type, feats] of [[0, 'DLX', ['sea', 'balcony']], [4, 'STD', []]])
+    for (let i = 0; i < 9; i++) {
+      const id = uid('r'), x0 = 2 + i * 2, cells = [];
+      for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 2; x++) cells.push(x + ',' + y);
+      f.rooms[id] = { no: fn * 100 + n++, type, feats: feats.slice(), cells };
+    }
+  return f;
+}
+function defaults() {
+  return {
+    v: 1, done: false, biz: 'both', name: '', city: '', stars: 4, cin: '14:00', cout: '12:00',
+    types: { STD: { n: 'Standart', cap: 2, base: 2800 }, DLX: { n: 'Deluxe', cap: 3, base: 4200 }, FAM: { n: 'Aile odası', cap: 4, base: 4900 }, STE: { n: 'Suit', cap: 4, base: 8800 } },
+    floors: [sampleFloor(1)],
+    outlets: [{ id: 'rest', n: 'Restoran', areas: [{ n: 'Salon', pre: 'S', cnt: 12, seats: 4 }, { n: 'Teras', pre: 'T', cnt: 8, seats: 4 }] }],
+    roomService: true,
+    staff: [{ n: '', pin: '' }],
+    menu: 'sample'
+  };
+}
+
+/* ---------- durum ---------- */
+let C = null, SRV = { version: 0, done: false, hasPass: false }, dirty = false;
+const UI = { step: 'biz', floor: 0, tool: 'room', type: null, sel: null, hist: [], redo: [], wipe: true, p1: '', p2: '', saving: false, cell: 34, zoomed: false };
+let pass = sessionStorage.getItem(PASS) || '';
+
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); }
+let draftT;
+function changed() {
+  dirty = true; state();
+  clearTimeout(draftT); draftT = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify({ base: SRV.version, C })); } catch (e) {} }, 300);
+}
+function state() {
+  $('#state').innerHTML = !SRV.done ? '<span class="pill warn">● Kurulum modu</span>'
+    : dirty ? '<span class="pill warn">● Kaydedilmemiş değişiklik</span>' : '<span class="pill ok">✓ Kurulum kayıtlı</span>';
+}
+
+/* ---------- kat yardımcıları ---------- */
+const typeColor = k => COLORS[Math.max(0, Object.keys(C.types).indexOf(k)) % COLORS.length];
+const XY = k => k.split(',').map(Number);
+function lookup(f) {
+  const g = {};
+  for (const [k, v] of Object.entries(f.cells)) g[k] = { k: v };
+  for (const [id, r] of Object.entries(f.rooms)) r.cells.forEach(k => { g[k] = { k: 'room', id }; });
+  return g;
+}
+function anchor(r) { return r.cells.map(XY).sort((a, b) => a[1] - b[1] || a[0] - b[0])[0] || [0, 0]; }
+function allNos(except) { const s = new Set(); C.floors.forEach(f => Object.entries(f.rooms).forEach(([id, r]) => { if (id !== except) s.add(+r.no); })); return s; }
+function nextNo(fi) { const used = allNos(); for (let n = 1; n < 1000; n++) { const no = (fi + 1) * 100 + n; if (!used.has(no)) return no; } return (fi + 1) * 100 + 99; }
+function unpaint(f, k) {
+  delete f.cells[k];
+  for (const [id, r] of Object.entries(f.rooms)) { const i = r.cells.indexOf(k); if (i >= 0) { r.cells.splice(i, 1); if (!r.cells.length) delete f.rooms[id]; } }
+}
+function renumber(fi) {
+  const f = C.floors[fi];
+  Object.values(f.rooms).sort((a, b) => { const [ax, ay] = anchor(a), [bx, by] = anchor(b); return ay - by || ax - bx; }).forEach((r, i) => { r.no = (fi + 1) * 100 + i + 1; });
+}
+function shiftPrefix(f, from, to) { Object.values(f.rooms).forEach(r => { if (Math.floor(r.no / 100) === from) r.no = to * 100 + (r.no % 100); }); }
+function snap() { UI.hist.push(JSON.stringify(C.floors)); if (UI.hist.length > 60) UI.hist.shift(); UI.redo = []; }
+
+/* ---------- kat çizimi (SVG) ---------- */
+function floorInner(f, cs, selId) {
+  const W = f.w * cs, H = f.h * cs, g = lookup(f);
+  let s = '';
+  for (let x = 0; x <= f.w; x++) s += `<line x1="${x * cs}" y1="0" x2="${x * cs}" y2="${H}" stroke="var(--grid)"/>`;
+  for (let y = 0; y <= f.h; y++) s += `<line x1="0" y1="${y * cs}" x2="${W}" y2="${y * cs}" stroke="var(--grid)"/>`;
+  for (const [k, v] of Object.entries(f.cells)) {
+    const [x, y] = XY(k), X = x * cs, Y = y * cs;
+    if (v === 's') {
+      s += `<rect x="${X}" y="${Y}" width="${cs}" height="${cs}" fill="var(--b-s)"/>`;
+      for (let i = 1; i < 4; i++) s += `<line x1="${X + 3}" y1="${Y + i * cs / 4}" x2="${X + cs - 3}" y2="${Y + i * cs / 4}" stroke="var(--mute)" stroke-width="1.2" opacity=".7"/>`;
+    } else if (v === 'e') {
+      s += `<rect x="${X}" y="${Y}" width="${cs}" height="${cs}" fill="var(--b-e)"/><rect x="${X + cs * .2}" y="${Y + cs * .2}" width="${cs * .6}" height="${cs * .6}" fill="none" stroke="var(--mute)" stroke-width="1.2"/>
+        <path d="M${X + cs * .38} ${Y + cs * .44}l${cs * .12} -${cs * .1}l${cs * .12} ${cs * .1}M${X + cs * .38} ${Y + cs * .56}l${cs * .12} ${cs * .1}l${cs * .12} -${cs * .1}" fill="none" stroke="var(--mute)" stroke-width="1.2"/>`;
+    } else s += `<rect x="${X}" y="${Y}" width="${cs}" height="${cs}" fill="${v === 'c' ? 'var(--b-c)' : v === 'o' ? 'var(--b-o)' : 'var(--b-w)'}"/>`;
+  }
+  const rooms = Object.entries(f.rooms);
+  for (const [id, r] of rooms) {
+    const col = typeColor(r.type);
+    r.cells.forEach(k => { const [x, y] = XY(k); s += `<rect x="${x * cs}" y="${y * cs}" width="${cs}" height="${cs}" fill="${col}" fill-opacity="${id === selId ? .45 : .26}"/>`; });
+  }
+  // oda sınırları: komşu hücre aynı odaya ait değilse çizgi
+  for (const [id, r] of rooms) {
+    const own = new Set(r.cells), sel = id === selId;
+    r.cells.forEach(k => {
+      const [x, y] = XY(k), X = x * cs, Y = y * cs;
+      const e = (nx, ny, x1, y1, x2, y2) => { if (!own.has(nx + ',' + ny)) s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${sel ? 'var(--pri)' : 'var(--edge)'}" stroke-width="${sel ? 3 : 1.6}" stroke-linecap="square"/>`; };
+      e(x, y - 1, X, Y, X + cs, Y); e(x, y + 1, X, Y + cs, X + cs, Y + cs); e(x - 1, y, X, Y, X, Y + cs); e(x + 1, y, X + cs, Y, X + cs, Y + cs);
+    });
+  }
+  for (const [, r] of rooms) {
+    const [ax, ay] = anchor(r), big = r.cells.length > 1;
+    s += `<text x="${ax * cs + 4}" y="${ay * cs + Math.min(14, cs * .42)}" font-size="${Math.min(12, cs * .34)}" font-weight="700" fill="var(--fg)" style="pointer-events:none">${esc(r.no)}</text>`;
+    if (big && cs >= 28) s += `<text x="${ax * cs + 4}" y="${ay * cs + Math.min(26, cs * .78)}" font-size="${Math.min(9.5, cs * .27)}" fill="var(--mute)" style="pointer-events:none">${esc((C.types[r.type] || {}).n || '')}</text>`;
+  }
+  void g;
+  return s;
+}
+function floorSvg(f, cs, selId, attrs = '') {
+  return `<svg viewBox="0 0 ${f.w * cs} ${f.h * cs}" width="${f.w * cs}" height="${f.h * cs}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,system-ui,sans-serif" ${attrs}>${floorInner(f, cs, selId)}</svg>`;
+}
+
+/* ---------- sayfalar ---------- */
+const P = {};
+P.biz = () => `<div class="card"><h2>İşletmeniz</h2><p class="lead">İşletme türünü seçin. Otel için katları ve odaları, restoran için satış noktalarını ve masaları tasarlayacaksınız.</p>
+  <div class="biz">${Object.entries(BIZ).map(([k, b]) => `<button class="${C.biz === k ? 'on' : ''}" data-a="biz" data-k="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${b.i}</svg><b>${b.n}</b><span>${b.d}</span></button>`).join('')}</div>
+  <div class="grid g2"><label class="f">İşletme adı<input data-in="name" value="${esc(C.name)}" placeholder="ör. Deniz Otel" maxlength="80"></label>
+    <label class="f">Şehir<input data-in="city" value="${esc(C.city)}" placeholder="ör. Antalya" maxlength="60"></label></div>
+  ${hotel() ? `<div class="grid g3" style="margin-top:12px"><label class="f">Giriş saati<input type="time" data-in="cin" value="${esc(C.cin)}"></label><label class="f">Çıkış saati<input type="time" data-in="cout" value="${esc(C.cout)}"></label>
+    <label class="f">Yıldız<span class="stars">${[1, 2, 3, 4, 5].map(i => `<button class="${i <= C.stars ? 'on' : ''}" data-a="stars" data-v="${i}" aria-label="${i} yıldız">★</button>`).join('')}</span></label></div>` : ''}
+  <div class="foot"><span></span><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+
+P.types = () => {
+  const used = {}; C.floors.forEach(f => Object.values(f.rooms).forEach(r => { used[r.type] = (used[r.type] || 0) + 1; }));
+  return `<div class="card"><h2>Oda tipleri</h2><p class="lead">Kat planında her oda tipi kendi rengiyle görünür. Gecelik fiyat PMS'te başlangıç fiyatıdır; sezon ve pansiyon fiyatları PMS'ten ayarlanır.</p>
+  <table class="t"><tr><th style="width:36px"></th><th>Tip adı</th><th style="width:110px">Kapasite</th><th style="width:150px">Gecelik fiyat (₺)</th><th style="width:90px">Oda</th><th style="width:40px"></th></tr>
+  ${Object.entries(C.types).map(([k, t]) => `<tr><td><span class="sw" style="background:${typeColor(k)}"></span></td>
+    <td><input data-in="tName" data-k="${k}" value="${esc(t.n)}" maxlength="40"></td>
+    <td><input type="number" min="1" max="20" data-in="tCap" data-k="${k}" value="${t.cap}"></td>
+    <td><input type="number" min="0" step="50" data-in="tBase" data-k="${k}" value="${t.base}"></td>
+    <td class="hint">${used[k] || 0} oda</td>
+    <td><button class="ib" data-a="delType" data-k="${k}" title="${used[k] ? 'Bu tipte odalar var' : 'Sil'}" ${used[k] || Object.keys(C.types).length < 2 ? 'disabled' : ''}>✕</button></td></tr>`).join('')}</table>
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-a="addType">＋ Oda tipi ekle</button></div>
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+};
+
+P.floors = () => {
+  if (!C.floors.length) C.floors.push({ w: 20, h: 8, cells: {}, rooms: {} });
+  UI.floor = Math.min(UI.floor, C.floors.length - 1);
+  const fi = UI.floor, f = C.floors[fi];
+  if (!C.types[UI.type]) UI.type = Object.keys(C.types)[0];
+  const total = C.floors.reduce((a, x) => a + Object.keys(x.rooms).length, 0);
+  const sel = UI.sel && f.rooms[UI.sel] ? f.rooms[UI.sel] : null;
+  const dupe = sel && allNos(UI.sel).has(+sel.no);
+  return `<div class="card"><h2>Katlar</h2><p class="lead">Her katı kare kare çizin: bir blok seçin, zeminde dokunun ya da sürükleyin. <b>Oda</b> aracıyla tek seferde sürüklediğiniz bloklar tek oda olur; var olan bir odanın üzerinden başlarsanız o oda büyür. Odalara sırayla numara verilir, <b>Seç / düzenle</b> ile değiştirebilirsiniz.</p>
+  <div class="floors">${C.floors.map((x, i) => `<button class="fl${i === fi ? ' on' : ''}" data-a="floor" data-i="${i}">${i + 1}. kat<small>${Object.keys(x.rooms).length} oda</small></button>`).join('')}
+    <button class="btn sm" data-a="addFloor" data-copy="1" title="Bu katın aynısını üste ekler, oda numaralarını yeni kata göre verir">＋ Bu katı kopyala</button><button class="btn sm" data-a="addFloor">＋ Boş kat</button></div>
+  <div class="tools">${TOOLS.map(([k, n, c]) => `<button class="tool${UI.tool === k ? ' on' : ''}" data-a="tool" data-k="${k}">${k === 'room' ? `<i style="background:${typeColor(UI.type)};opacity:.7"></i>` : k === 'erase' ? '⌫' : k === 'select' ? '☝' : `<i style="background:${c}"></i>`}${n}</button>`).join('')}</div>
+  ${UI.tool === 'room' ? `<div class="types"><span class="hint">Oda tipi:</span>${Object.entries(C.types).map(([k, t]) => `<button class="ty${UI.type === k ? ' on' : ''}" data-a="type" data-k="${k}"><span class="sw" style="background:${typeColor(k)}"></span>${esc(t.n)}</button>`).join('')}</div>` : ''}
+  <div class="dz"><div><div class="canvas" id="cv">${floorSvg(f, UI.cell, UI.sel, `id="plan" class="${UI.tool === 'select' ? 'sel' : ''}"`)}</div>
+    <div class="stat"><span><b>${fi + 1}. kat:</b> ${Object.keys(f.rooms).length} oda</span><span><b>Toplam:</b> ${C.floors.length} kat, ${total} oda</span><span>Ctrl+Z geri al</span></div></div>
+    <div class="side">
+      ${sel ? `<div class="card"><h3 style="margin-top:0">Oda ${esc(sel.no)}</h3>
+        <label class="f">Oda numarası<input type="number" min="1" max="99999" data-in="rNo" value="${esc(sel.no)}" class="${dupe ? 'bad' : ''}"></label>${dupe ? '<div class="hint" style="color:var(--err);margin-top:4px">Bu numara başka bir odada var</div>' : ''}
+        <label class="f" style="margin-top:10px">Oda tipi<select data-in="rType">${Object.entries(C.types).map(([k, t]) => `<option value="${k}" ${sel.type === k ? 'selected' : ''}>${esc(t.n)} · ${t.cap} kişi</option>`).join('')}</select></label>
+        <h3>Özellikler</h3><div class="chips">${FEATS.map(([k, n]) => `<button class="chip${sel.feats.includes(k) ? ' on' : ''}" data-a="rFeat" data-k="${k}">${n}</button>`).join('')}</div>
+        <div class="hint" style="margin-top:10px">${sel.cells.length} blok</div>
+        <div class="row" style="margin-top:10px"><button class="btn sm err" data-a="rDel">Odayı sil</button><button class="btn sm" data-a="rClose">Kapat</button></div></div>`
+      : `<div class="card"><h3 style="margin-top:0">Zemin</h3><div class="grid g2"><label class="f">Genişlik<input type="number" min="4" max="60" data-in="fw" value="${f.w}"></label><label class="f">Derinlik<input type="number" min="3" max="40" data-in="fh" value="${f.h}"></label></div>
+        <div class="row" style="margin-top:12px"><button class="btn sm" data-a="undo" ${UI.hist.length ? '' : 'disabled'}>↶ Geri al</button><button class="btn sm" data-a="redo" ${UI.redo.length ? '' : 'disabled'}>↷ Yinele</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" data-a="renum" title="Odaları soldan sağa, yukarıdan aşağı ${fi + 1}01'den başlayarak numaralar">Numaraları sırala</button><button class="btn sm" data-a="zoom" data-v="1">＋</button><button class="btn sm" data-a="zoom" data-v="-1">−</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" data-a="clearFloor">Katı temizle</button><button class="btn sm err" data-a="delFloor" ${C.floors.length < 2 ? 'disabled' : ''}>Katı sil</button></div></div>
+        <div class="card"><h3 style="margin-top:0">İpuçları</h3><div class="hint">• Bir katı bitirince <b>Bu katı kopyala</b> ile üst katları hızlıca oluşturun.<br>• Silgi bloğu boşaltır; bir odanın bloğunu silerseniz oda küçülür.<br>• Odaya dokunup tipini, numarasını ve özelliklerini (balkon, deniz manzarası…) düzenleyin.<br>• Koridor, merdiven ve asansör yalnızca plan içindir; PMS'te kat planında görünür.</div></div>`}
+    </div></div>
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+};
+
+const tableNames = a => { const out = [], from = Math.max(1, +a.from || 1); for (let i = 0; i < Math.min(200, +a.cnt || 0); i++) out.push((a.pre || '') + (from + i)); return out; };
+P.rest = () => `<div class="card"><h2>Restoran ve barlar</h2><p class="lead">Her satış noktası (restoran, bar, kafe) için alanları ve masa sayısını girin. Masalar ön ek ve numarayla adlandırılır (S1, S2…). Gün içinde ek masa gerekirse POS ve garson telefonundan anında eklenebilir.</p>
+  ${C.outlets.map((o, oi) => `<div class="outlet"><div class="oh"><input data-in="oName" data-o="${oi}" value="${esc(o.n)}" placeholder="Satış noktası adı" maxlength="40"><button class="btn sm err" data-a="delOutlet" data-o="${oi}" ${C.outlets.length < 2 ? 'disabled' : ''}>Sil</button></div>
+    <table class="t"><tr><th>Alan</th><th style="width:96px">Ön ek</th><th style="width:96px">İlk no</th><th style="width:96px">Masa</th><th style="width:96px">Kişi</th><th style="width:40px"></th></tr>
+    ${o.areas.map((a, ai) => `<tr><td><input data-in="aName" data-o="${oi}" data-x="${ai}" value="${esc(a.n)}" placeholder="ör. Salon" maxlength="30"></td>
+      <td><input data-in="aPre" data-o="${oi}" data-x="${ai}" value="${esc(a.pre)}" maxlength="4" placeholder="S"></td>
+      <td><input type="number" min="1" max="999" data-in="aFrom" data-o="${oi}" data-x="${ai}" value="${a.from || 1}"></td>
+      <td><input type="number" min="0" max="200" data-in="aCnt" data-o="${oi}" data-x="${ai}" value="${a.cnt}"></td>
+      <td><input type="number" min="1" max="30" data-in="aSeats" data-o="${oi}" data-x="${ai}" value="${a.seats}"></td>
+      <td><button class="ib" data-a="delArea" data-o="${oi}" data-x="${ai}" title="Alanı sil">✕</button></td></tr>
+      <tr><td colspan="6" style="border-top:0;padding-top:0"><div class="tbls" id="tb-${oi}-${ai}">${tblPreview(a)}</div></td></tr>`).join('')}</table>
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="addArea" data-o="${oi}">＋ Alan ekle</button><span class="hint">${o.areas.reduce((x, a) => x + (+a.cnt || 0), 0)} masa</span></div></div>`).join('')}
+  <div class="row"><button class="btn" data-a="addOutlet">＋ Satış noktası ekle</button></div>
+  ${hotel() ? `<label class="check" style="margin-top:14px"><input type="checkbox" data-in="rs" ${C.roomService ? 'checked' : ''}><span><b>Oda servisi</b><span>POS'ta odaya sipariş ve odaya yazma için "Oda servisi" satış noktası olsun</span></span></label>` : ''}
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+function tblPreview(a) { const n = tableNames(a); return n.length ? (n.length > 14 ? n.slice(0, 6).concat(['…'], n.slice(-3)) : n).map(x => `<span>${esc(x)}</span>`).join('') : '<span>masa yok</span>'; }
+
+P.staff = () => `<div class="card"><h2>Garsonlar</h2><p class="lead">Garsonlar telefonda (POSM) adlarına dokunup 4 haneli PIN ile girer; kasada da adisyon açan kişi olarak seçilir. PIN'i garsonla paylaşın.</p>
+  <table class="t"><tr><th>Ad soyad</th><th style="width:160px">PIN (4 rakam)</th><th style="width:40px"></th></tr>
+  ${C.staff.map((p, i) => `<tr><td><input data-in="sName" data-x="${i}" value="${esc(p.n)}" placeholder="ör. Ayşe Yılmaz" maxlength="40"></td>
+    <td><input data-in="sPin" data-x="${i}" value="${esc(p.pin)}" inputmode="numeric" maxlength="4" placeholder="••••" class="${p.pin && !/^\d{4}$/.test(p.pin) ? 'bad' : ''}"></td>
+    <td><button class="ib" data-a="delStaff" data-x="${i}" title="Sil">✕</button></td></tr>`).join('')}</table>
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-a="addStaff">＋ Garson ekle</button><button class="btn sm" data-a="pins" title="PIN'i boş olanlara rastgele PIN verir">Boş PIN'leri doldur</button></div>
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+
+function issues() {
+  const out = [], add = (step, msg) => out.push({ step, msg });
+  if (!C.name.trim()) add('biz', 'İşletme adını girin');
+  if (hotel()) {
+    if (!Object.keys(C.types).length) add('types', 'En az bir oda tipi ekleyin');
+    Object.values(C.types).forEach(t => { if (!String(t.n).trim()) add('types', 'Adı boş bir oda tipi var'); });
+    const nos = {}; let total = 0;
+    C.floors.forEach((f, fi) => Object.values(f.rooms).forEach(r => { total++; nos[r.no] = (nos[r.no] || 0) + 1; if (!(+r.no > 0)) add('floors', `${fi + 1}. katta numarası geçersiz bir oda var`); }));
+    if (!total) add('floors', 'Katlara en az bir oda çizin');
+    const d = Object.keys(nos).filter(k => nos[k] > 1); if (d.length) add('floors', 'Aynı numaralı odalar var: ' + d.slice(0, 8).join(', '));
+  }
+  if (rest()) {
+    if (!C.outlets.length) add('rest', 'En az bir satış noktası ekleyin');
+    C.outlets.forEach(o => {
+      if (!o.n.trim()) add('rest', 'Adı boş bir satış noktası var');
+      const names = o.areas.flatMap(tableNames), seen = new Set(), dup = new Set();
+      names.forEach(n => { if (seen.has(n)) dup.add(n); seen.add(n); });
+      if (dup.size) add('rest', `${o.n || 'Satış noktası'}: aynı adlı masalar var (${[...dup].slice(0, 5).join(', ')}). Alanlara farklı ön ek ya da ilk no verin`);
+      if (!names.length) add('rest', `${o.n || 'Satış noktası'}: en az bir masa olmalı`);
+      o.areas.forEach(a => { if (!a.n.trim()) add('rest', `${o.n || 'Satış noktası'}: adı boş bir alan var`); });
+    });
+  }
+  const st = C.staff.filter(p => p.n.trim() || p.pin);
+  if (rest() && !st.length) add('staff', 'En az bir garson ekleyin');
+  const sn = new Set(); st.forEach(p => { if (!p.n.trim()) add('staff', 'Adı boş bir garson var'); else if (sn.has(p.n.trim().toLocaleLowerCase('tr'))) add('staff', 'Aynı adlı iki garson var: ' + p.n); sn.add(p.n.trim().toLocaleLowerCase('tr')); if (!/^\d{4}$/.test(p.pin)) add('staff', `${p.n || 'Garson'}: PIN 4 rakam olmalı`); });
+  if (!SRV.hasPass) { if (UI.p1.length < 4) add('save', 'Yönetici şifresi en az 4 karakter olmalı'); else if (UI.p1 !== UI.p2) add('save', 'Yönetici şifreleri aynı değil'); }
+  return out;
+}
+P.save = () => {
+  const is = issues(), rooms = C.floors.reduce((a, f) => a + Object.keys(f.rooms).length, 0), tables = C.outlets.reduce((a, o) => a + o.areas.reduce((b, x) => b + tableNames(x).length, 0), 0);
+  const staff = C.staff.filter(p => p.n.trim()).length;
+  return `<div class="card"><h2>Kontrol et ve kaydet</h2><p class="lead">Kaydettiğinizde sunucuya bağlı tüm PMS, POS ve garson telefonları birkaç saniye içinde bu kuruluma geçer. Kurulumu daha sonra yine buradan değiştirebilirsiniz.</p>
+  <div class="sum">${hotel() ? `<div><b>${C.floors.length}</b><span>kat</span></div><div><b>${rooms}</b><span>oda · ${Object.keys(C.types).length} tip</span></div>` : ''}
+    ${rest() ? `<div><b>${C.outlets.length}</b><span>satış noktası</span></div><div><b>${tables}</b><span>masa</span></div>` : ''}<div><b>${staff}</b><span>garson</span></div></div>
+  ${is.length ? `<ul class="issues">${is.map(x => `<li data-a="go" data-s="${x.step}">⚠ ${esc(x.msg)}</li>`).join('')}</ul>` : '<div class="okbox">✓ Her şey hazır</div>'}
+  ${!SRV.hasPass ? `<h3>Yönetici şifresi</h3><p class="hint" style="margin-top:0">Kurulumu korur: daha sonra değiştirmek için bu şifre sorulur. Garson ve kasiyerlerle paylaşmayın.</p>
+    <div class="grid g2"><label class="f">Şifre<input type="password" data-in="p1" value="${esc(UI.p1)}" autocomplete="new-password"></label><label class="f">Şifre (tekrar)<input type="password" data-in="p2" value="${esc(UI.p2)}" autocomplete="new-password"></label></div>` : ''}
+  <h3>Veriler</h3>
+  <label class="check"><input type="checkbox" data-in="wipe" ${UI.wipe ? 'checked' : ''}><span><b>${SRV.done ? 'Tüm satış ve rezervasyon kayıtlarını sil' : 'Demo verileri temizle ve gerçek kullanıma başla'}</b><span>${SRV.done ? 'Adisyonlar, raporlar, rezervasyonlar ve bakım kayıtları silinir. Yalnızca baştan başlamak istiyorsanız işaretleyin.' : 'Örnek adisyonlar, raporlar, rezervasyonlar ve bakım kayıtları silinir.'}</span></span></label>
+  ${UI.wipe && rest() ? `<label class="check"><input type="checkbox" data-in="menu" ${C.menu !== 'empty' ? 'checked' : ''}><span><b>Örnek menüyle başla</b><span>Kahvaltı, ana yemek, içecek… hazır ürünler eklenir; POS'taki Ürünler sayfasından düzenlenir. İşaretlemezseniz menü boş başlar.</span></span></label>` : ''}
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri lg" data-a="save" ${is.length || UI.saving ? 'disabled' : ''}>${UI.saving ? 'Kaydediliyor…' : SRV.done ? 'Kaydet ve uygula' : 'Kurulumu tamamla'}</button></div></div>
+  ${SRV.done ? `<div class="card"><h2>Uygulamalar</h2><p class="lead" style="margin-bottom:8px">Cihazlarda şu adresleri açın:</p>${[['renstek-pms', 'Renstek PMS'], ['renstek-pos', 'Renstek POS'], ['renstek-posm', 'Renstek POSM (garson telefonu)']].map(([k, n]) => `<div><a href="/${k}/">${n}</a> <span class="hint">${location.origin}/${k}/</span></div>`).join('')}</div>` : ''}`;
+};
+
+/* ---------- çizim ---------- */
+function render() {
+  const st = steps();
+  if (!st.some(s => s.id === UI.step)) UI.step = st[0].id;
+  const bad = new Set(issues().map(x => x.step));
+  $('#app').innerHTML = `<div class="wrap"><nav class="steps">${st.map((s, i) => `<button class="${UI.step === s.id ? 'on' : ''}${bad.has(s.id) && s.id !== 'save' && UI.tried ? ' bad' : ''}" data-a="go" data-s="${s.id}"><span class="n">${i + 1}</span><span>${s.n}<small>${s.d}</small></span></button>`).join('')}
+    ${dirty && SRV.version ? '<button data-a="discard" style="margin-top:10px;color:var(--mute);font-size:12.5px">Değişikliklerden vazgeç</button>' : ''}</nav><section>${P[UI.step]()}</section></div>`;
+  state(); bindPlan();
+}
+function drawPlan() { const sv = $('#plan'); if (sv) sv.innerHTML = floorInner(C.floors[UI.floor], UI.cell, UI.sel); }
+function fitPlan() {
+  const cv = $('#cv'); if (!cv || UI.zoomed) return;
+  const f = C.floors[UI.floor], fit = Math.max(16, Math.min(44, Math.floor((cv.clientWidth - 22) / f.w)));
+  if (fit !== UI.cell) { UI.cell = fit; cv.innerHTML = floorSvg(f, UI.cell, UI.sel, `id="plan" class="${UI.tool === 'select' ? 'sel' : ''}"`); }
+}
+addEventListener('resize', () => { if (UI.step === 'floors' && !UI.zoomed) { const c = UI.cell; fitPlan(); if (c !== UI.cell) bindPlan(); } });
+function bindPlan() {
+  fitPlan();
+  const sv = $('#plan'); if (!sv) return;
+  let stroke = null;
+  const cellAt = e => { const r = sv.getBoundingClientRect(), f = C.floors[UI.floor]; const x = Math.floor((e.clientX - r.left) / r.width * f.w), y = Math.floor((e.clientY - r.top) / r.height * f.h); return x >= 0 && y >= 0 && x < f.w && y < f.h ? x + ',' + y : null; };
+  const paint = k => {
+    const f = C.floors[UI.floor];
+    if (stroke.seen.has(k)) return; stroke.seen.add(k);
+    if (UI.tool === 'erase') unpaint(f, k);
+    else if (UI.tool === 'room') {
+      if (!stroke.rid) {
+        const hit = Object.entries(f.rooms).find(([, r]) => r.cells.includes(k));
+        if (hit) { stroke.rid = hit[0]; return; }
+        stroke.rid = uid('r'); f.rooms[stroke.rid] = { no: nextNo(UI.floor), type: UI.type, feats: [], cells: [] };
+      }
+      const r = f.rooms[stroke.rid]; if (!r || r.cells.includes(k)) return;
+      unpaint(f, k); if (!f.rooms[stroke.rid]) f.rooms[stroke.rid] = r; r.cells.push(k);
+    } else { unpaint(f, k); f.cells[k] = UI.tool; }
+    drawPlan();
+  };
+  sv.addEventListener('pointerdown', e => {
+    const k = cellAt(e); if (!k) return; e.preventDefault();
+    if (UI.tool === 'select') { const hit = Object.entries(C.floors[UI.floor].rooms).find(([, r]) => r.cells.includes(k)); UI.sel = hit ? hit[0] : null; render(); return; }
+    snap(); stroke = { seen: new Set(), rid: null }; sv.setPointerCapture(e.pointerId); paint(k);
+  });
+  sv.addEventListener('pointermove', e => { if (!stroke) return; const k = cellAt(e); if (k) paint(k); });
+  const end = () => { if (!stroke) return; stroke = null; changed(); render(); };
+  sv.addEventListener('pointerup', end); sv.addEventListener('pointercancel', end);
+}
+
+/* ---------- işlemler ---------- */
+const go = s => { UI.step = s; UI.sel = null; render(); scrollTo({ top: 0, behavior: 'smooth' }); };
+const A = {
+  go: t => go(t.dataset.s),
+  next: () => { const st = steps(), i = st.findIndex(s => s.id === UI.step); go(st[Math.min(st.length - 1, i + 1)].id); },
+  prev: () => { const st = steps(), i = st.findIndex(s => s.id === UI.step); go(st[Math.max(0, i - 1)].id); },
+  biz: t => { C.biz = t.dataset.k; changed(); render(); },
+  stars: t => { C.stars = +t.dataset.v; changed(); render(); },
+  addType: () => { const k = 'T' + Math.random().toString(36).slice(2, 6).toUpperCase(); C.types[k] = { n: 'Yeni tip', cap: 2, base: 3000 }; changed(); render(); },
+  delType: t => { delete C.types[t.dataset.k]; changed(); render(); },
+  floor: t => { UI.floor = +t.dataset.i; UI.sel = null; render(); },
+  addFloor: t => {
+    snap();
+    const src = C.floors[UI.floor], ni = C.floors.length;
+    let f;
+    if (t.dataset.copy) {
+      f = clone(src); const map = {};
+      for (const [id, r] of Object.entries(f.rooms)) { const nid = uid('r'); map[id] = nid; r.no = (ni + 1) * 100 + (r.no % 100); }
+      f.rooms = Object.fromEntries(Object.entries(f.rooms).map(([id, r]) => [map[id], r]));
+      const used = allNos(); Object.values(f.rooms).forEach(r => { while (used.has(+r.no)) r.no++; used.add(+r.no); });
+    } else f = { w: src ? src.w : 20, h: src ? src.h : 8, cells: {}, rooms: {} };
+    C.floors.push(f); UI.floor = ni; UI.sel = null; changed(); render(); toast(`${ni + 1}. kat eklendi`);
+  },
+  delFloor: () => {
+    const fi = UI.floor; if (!confirm(`${fi + 1}. kat ve üzerindeki ${Object.keys(C.floors[fi].rooms).length} oda silinsin mi?`)) return;
+    snap(); C.floors.splice(fi, 1);
+    for (let i = fi; i < C.floors.length; i++) shiftPrefix(C.floors[i], i + 2, i + 1);
+    UI.floor = Math.max(0, fi - 1); UI.sel = null; changed(); render();
+  },
+  clearFloor: () => { if (!confirm(`${UI.floor + 1}. kattaki her şey silinsin mi?`)) return; snap(); const f = C.floors[UI.floor]; f.cells = {}; f.rooms = {}; UI.sel = null; changed(); render(); },
+  tool: t => { UI.tool = t.dataset.k; if (UI.tool !== 'select') UI.sel = null; render(); },
+  type: t => { UI.type = t.dataset.k; render(); },
+  undo: () => { if (!UI.hist.length) return; UI.redo.push(JSON.stringify(C.floors)); C.floors = JSON.parse(UI.hist.pop()); UI.floor = Math.min(UI.floor, C.floors.length - 1); UI.sel = null; changed(); render(); },
+  redo: () => { if (!UI.redo.length) return; UI.hist.push(JSON.stringify(C.floors)); C.floors = JSON.parse(UI.redo.pop()); UI.floor = Math.min(UI.floor, C.floors.length - 1); changed(); render(); },
+  renum: () => { snap(); renumber(UI.floor); changed(); render(); toast('Odalar yeniden numaralandı'); },
+  zoom: t => { UI.zoomed = true; UI.cell = Math.max(14, Math.min(64, UI.cell + 6 * +t.dataset.v)); render(); },
+  rFeat: t => { const r = C.floors[UI.floor].rooms[UI.sel], k = t.dataset.k; r.feats = r.feats.includes(k) ? r.feats.filter(x => x !== k) : [...r.feats, k]; changed(); render(); },
+  rDel: () => { snap(); delete C.floors[UI.floor].rooms[UI.sel]; UI.sel = null; changed(); render(); },
+  rClose: () => { UI.sel = null; render(); },
+  addOutlet: () => { C.outlets.push({ id: uid('o'), n: '', areas: [{ n: 'Salon', pre: '', cnt: 6, seats: 4 }] }); changed(); render(); },
+  delOutlet: t => { const o = C.outlets[+t.dataset.o]; if (!confirm(`${o.n || 'Satış noktası'} silinsin mi?`)) return; C.outlets.splice(+t.dataset.o, 1); changed(); render(); },
+  addArea: t => { const o = C.outlets[+t.dataset.o]; o.areas.push({ n: '', pre: '', from: o.areas.reduce((m, a) => (a.pre ? m : Math.max(m, (+a.from || 1) + (+a.cnt || 0))), 1), cnt: 4, seats: 4 }); changed(); render(); },
+  delArea: t => { C.outlets[+t.dataset.o].areas.splice(+t.dataset.x, 1); changed(); render(); },
+  addStaff: () => { C.staff.push({ n: '', pin: '' }); changed(); render(); setTimeout(() => { const el = document.querySelectorAll('[data-in="sName"]'); el[el.length - 1]?.focus(); }); },
+  delStaff: t => { C.staff.splice(+t.dataset.x, 1); changed(); render(); },
+  pins: () => { const used = new Set(C.staff.map(p => p.pin)); C.staff.forEach(p => { if (!/^\d{4}$/.test(p.pin)) { let x; do { x = String(Math.floor(1000 + Math.random() * 9000)); } while (used.has(x)); used.add(x); p.pin = x; } }); changed(); render(); },
+  discard: () => { if (!confirm('Kaydedilmemiş değişiklikler silinsin mi?')) return; localStorage.removeItem(DRAFT); load(); },
+  save: () => save()
+};
+const IN = {
+  name: v => { C.name = v; }, city: v => { C.city = v; }, cin: v => { C.cin = v; }, cout: v => { C.cout = v; },
+  tName: (v, t) => { C.types[t.dataset.k].n = v; }, tCap: (v, t) => { C.types[t.dataset.k].cap = Math.max(1, +v || 1); }, tBase: (v, t) => { C.types[t.dataset.k].base = Math.max(0, +v || 0); },
+  fw: v => { resize(+v, null); }, fh: v => { resize(null, +v); },
+  rNo: (v, t) => { C.floors[UI.floor].rooms[UI.sel].no = +v || 0; drawPlan(); const d = allNos(UI.sel).has(+v); t.classList.toggle('bad', d); const h = t.closest('.card').querySelector('h3'); if (h) h.textContent = 'Oda ' + v; }, rType: v => { C.floors[UI.floor].rooms[UI.sel].type = v; return true; },
+  oName: (v, t) => { C.outlets[+t.dataset.o].n = v; },
+  aName: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].n = v; },
+  aPre: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].pre = v.trim(); preview(t); },
+  aFrom: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].from = Math.max(1, +v || 1); preview(t); },
+  aCnt: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].cnt = Math.max(0, Math.min(200, +v || 0)); preview(t); },
+  aSeats: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].seats = Math.max(1, +v || 1); },
+  rs: (v, t) => { C.roomService = t.checked; },
+  sName: (v, t) => { C.staff[+t.dataset.x].n = v; }, sPin: (v, t) => { t.value = v.replace(/\D/g, '').slice(0, 4); C.staff[+t.dataset.x].pin = t.value; t.classList.toggle('bad', !!t.value && !/^\d{4}$/.test(t.value)); },
+  p1: v => { UI.p1 = v; return 'soft'; }, p2: v => { UI.p2 = v; return 'soft'; },
+  wipe: (v, t) => { UI.wipe = t.checked; return true; }, menu: (v, t) => { C.menu = t.checked ? 'sample' : 'empty'; }
+};
+function preview(t) { const el = $(`#tb-${t.dataset.o}-${t.dataset.x}`); if (el) el.innerHTML = tblPreview(C.outlets[+t.dataset.o].areas[+t.dataset.x]); }
+function resize(w, h) {
+  const f = C.floors[UI.floor]; if (w != null) { if (w < 4 || w > 60) return; f.w = w; } if (h != null) { if (h < 3 || h > 40) return; f.h = h; }
+  snap();
+  for (const k of Object.keys(f.cells)) { const [x, y] = XY(k); if (x >= f.w || y >= f.h) delete f.cells[k]; }
+  for (const [id, r] of Object.entries(f.rooms)) { r.cells = r.cells.filter(k => { const [x, y] = XY(k); return x < f.w && y < f.h; }); if (!r.cells.length) delete f.rooms[id]; }
+  drawPlanResize();
+}
+function drawPlanResize() { const cv = $('#cv'); if (cv) { cv.innerHTML = floorSvg(C.floors[UI.floor], UI.cell, UI.sel, `id="plan" class="${UI.tool === 'select' ? 'sel' : ''}"`); bindPlan(); } }
+
+document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && A[t.dataset.a] && !t.disabled) { e.preventDefault(); A[t.dataset.a](t); } });
+document.addEventListener('input', e => {
+  const t = e.target.closest('[data-in]'); if (!t || !IN[t.dataset.in]) return;
+  const r = IN[t.dataset.in](t.value, t);
+  if (r !== 'soft') changed();
+  if (r === true || (UI.step === 'save' && r === 'soft')) { if (r === true) render(); else refreshSave(); }
+});
+function refreshSave() { const b = document.querySelector('[data-a="save"]'), is = issues(); if (b) b.disabled = !!is.length || UI.saving; const ul = document.querySelector('.issues, .okbox'); if (ul) ul.outerHTML = is.length ? `<ul class="issues">${is.map(x => `<li data-a="go" data-s="${x.step}">⚠ ${esc(x.msg)}</li>`).join('')}</ul>` : '<div class="okbox">✓ Her şey hazır</div>'; }
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && UI.step === 'floors' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); (e.shiftKey ? A.redo : A.undo)(); }
+});
+addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- sunucu ---------- */
+const hdr = () => pass ? { 'X-Renstek-Admin': encodeURIComponent(pass) } : {};
+async function save() {
+  UI.tried = true; if (issues().length) { render(); return; }
+  UI.saving = true; render();
+  try {
+    if (!SRV.hasPass) {
+      const r = await fetch('/api/setup/password', { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr() }, body: JSON.stringify({ pass: UI.p1 }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Şifre kaydedilemedi');
+      pass = UI.p1; sessionStorage.setItem(PASS, pass); SRV.hasPass = true;
+    }
+    const data = clone(C);
+    data.staff = data.staff.filter(p => p.n.trim()).map(p => ({ n: p.n.trim(), pin: p.pin }));
+    if (!hotel()) data.floors = [];
+    if (!rest()) data.outlets = [];
+    if (C.biz === 'hotel') data.roomService = true;
+    data.done = true; data.rev = Date.now(); data.saved = new Date().toISOString();
+    data.wipe = UI.wipe ? data.rev : (C.wipe || 0);
+    for (let i = 0; i < 3; i++) {
+      const cur = await (await fetch('/api/docs/' + KEY, { cache: 'no-store' })).json();
+      const r = await fetch('/api/docs/' + KEY, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...hdr() }, body: JSON.stringify({ base: cur.version || 0, client: 'kurulum', data }) });
+      if (r.status === 409) continue;
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { pass = ''; sessionStorage.removeItem(PASS); throw new Error('Yönetici şifresi yanlış, yeniden giriş yapın'); }
+      if (!r.ok) throw new Error(j.error || 'Kaydedilemedi');
+      C = data; SRV.version = j.version; SRV.done = true; dirty = false; UI.wipe = false; UI.p1 = UI.p2 = '';
+      localStorage.removeItem(DRAFT);
+      UI.saving = false; render(); toast('Kurulum kaydedildi · cihazlar birkaç saniye içinde güncellenir');
+      return;
+    }
+    throw new Error('Kurulum aynı anda başka yerden değiştirildi, tekrar deneyin');
+  } catch (e) { UI.saving = false; render(); toast(e.message); if (!pass && SRV.hasPass) lock(); }
+}
+function lock(msg) {
+  $('#state').innerHTML = '';
+  $('#app').innerHTML = `<div class="lock"><div class="card"><h2>Yönetici girişi</h2><p class="lead">İşletme kurulumunu değiştirmek için yönetici şifresini girin.</p>
+    <form id="lf"><label class="f">Şifre<input type="password" id="lp" autocomplete="current-password" autofocus></label>
+    <div class="hint" id="le" style="color:var(--err);min-height:18px;margin-top:6px">${esc(msg || '')}</div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" type="submit">Giriş</button><a class="btn" href="/">Vazgeç</a></div></form>
+    <p class="hint" style="margin:14px 0 0">Şifreyi unuttuysanız sunucuda <code>node tools/reset-pass.js</code> komutuyla sıfırlayabilirsiniz.</p></div></div>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); const p = $('#lp').value;
+    const r = await fetch('/api/setup/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass: p }) });
+    if (r.ok) { pass = p; sessionStorage.setItem(PASS, p); load(); }
+    else $('#le').textContent = (await r.json().catch(() => ({}))).error || 'Giriş yapılamadı';
+  };
+}
+async function load() {
+  try {
+    SRV = { ...SRV, ...(await (await fetch('/api/setup', { cache: 'no-store' })).json()) };
+    if (SRV.hasPass && !pass) return lock();
+    if (SRV.hasPass) { const r = await fetch('/api/setup/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass }) }); if (!r.ok) { pass = ''; sessionStorage.removeItem(PASS); return lock(r.status === 429 ? 'Çok fazla yanlış deneme' : ''); } }
+    const doc = await (await fetch('/api/docs/' + KEY, { cache: 'no-store' })).json();
+    SRV.version = doc.version || 0;
+    let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) {}
+    if (draft && draft.base === SRV.version && draft.C) { C = draft.C; dirty = true; }
+    else { C = doc.data ? doc.data : defaults(); dirty = false; }
+    C = { ...defaults(), ...C };
+    if (!C.staff.length) C.staff.push({ n: '', pin: '' });
+    UI.wipe = !SRV.done; UI.type = Object.keys(C.types)[0];
+    render();
+    if (dirty) toast('Kaydedilmemiş değişikliklerinizle devam ediyorsunuz');
+  } catch (e) { $('#app').innerHTML = `<div class="card">Sunucuya bağlanılamadı: ${esc(e.message)}</div>`; }
+}
+load();
+</script>
+</body>
+</html>
