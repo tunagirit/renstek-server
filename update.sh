@@ -9,9 +9,11 @@ for r in renstek-server renstek-pms renstek-pos renstek-posm; do
 done
 bash "$DIR/renstek-server/tools/fetch.sh" "$DIR"
 
-SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+SUDO=""; { [ "$(id -u)" -eq 0 ] || [ "$(uname -s)" = Darwin ] || [ -n "${TERMUX_VERSION:-}" ]; } || SUDO="sudo"
 UNIT=/etc/systemd/system/renstek.service
-if [ -f "$UNIT" ]; then
+if [ "$(uname -s)" = Darwin ] && [ -f "$HOME/Library/LaunchAgents/com.renstek.server.plist" ]; then
+  launchctl kickstart -k "gui/$(id -u)/com.renstek.server"
+elif [ -f "$UNIT" ]; then
   # Node.js sürümünden (v1.x) geçiş: servis artık tek dosyalık sunucu programını çalıştırır
   if grep -q 'server\.js' "$UNIT"; then
     $SUDO sed -i "s#^ExecStart=.*#ExecStart=$DIR/renstek-server/renstek-server#" "$UNIT"

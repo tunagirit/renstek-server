@@ -70,22 +70,31 @@ table{{width:100%;border-collapse:collapse;font-size:13px}}td{{padding:5px 0;bor
 fn downloads_dir(st: &AppState) -> std::path::PathBuf { st.cfg.data_dir.join("downloads") }
 fn download_files(st: &AppState) -> Vec<(String, u64)> {
     let mut v: Vec<(String, u64)> = std::fs::read_dir(downloads_dir(st)).map(|r| r.filter_map(|e| e.ok())
-        .filter_map(|e| { let n = e.file_name().to_string_lossy().to_string(); let m = e.metadata().ok()?; (m.is_file() && !n.starts_with('.') && (n.ends_with(".apk") || n.ends_with(".exe") || n.ends_with(".msi"))).then_some((n, m.len())) })
+        .filter_map(|e| { let n = e.file_name().to_string_lossy().to_string(); let m = e.metadata().ok()?; (m.is_file() && !n.starts_with('.') && kind(&n).is_some()).then_some((n, m.len())) })
         .collect()).unwrap_or_default();
     v.sort();
     v
 }
+/// Dosya adından (gövde, platform, ekranda yazan işletim sistemi)
+fn kind(n: &str) -> Option<(&str, &'static str, &'static str)> {
+    const K: [(&str, &str, &str); 7] = [
+        ("-setup.exe", "windows", "Windows"), (".msi", "windows", "Windows"), (".apk", "android", "Android"),
+        ("-macos.dmg", "macos", "macOS"), (".dmg", "macos", "macOS"),
+        ("-linux.AppImage", "linux", "Linux (AppImage)"), ("-linux.deb", "linux-deb", "Linux (deb)"),
+    ];
+    K.iter().find_map(|(suf, p, os)| n.strip_suffix(suf).map(|stem| (stem, *p, *os)))
+}
 fn label(n: &str) -> String {
-    let app = if n.contains("posm") { "Renstek POSM" } else if n.contains("pos") { "Renstek POS" } else if n.contains("pms") { "Renstek PMS" } else { "Renstek" };
-    let os = if n.ends_with(".apk") { "Android" } else { "Windows" };
-    format!("{app} · {os}")
+    let short = n.strip_prefix("renstek-").and_then(|r| r.split('-').next()).unwrap_or("");
+    let os = kind(n).map(|k| k.2).unwrap_or("");
+    format!("Renstek {} · {os}", short.to_uppercase())
 }
 fn downloads_card(st: &AppState) -> String {
     let files = download_files(st);
     if files.is_empty() {
-        return r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="m" style="margin:0">Android (garson telefonu) ve Windows (kasa, resepsiyon) uygulamaları henüz indirilmedi. Sunucuda <code>update.sh</code> çalıştırınca buraya gelir; ya da GitHub'daki Releases sayfasından indirin.</div></div>"#.into();
+        return r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="m" style="margin:0">Telefon (Android) ve bilgisayar (Windows, macOS, Linux) uygulamaları henüz indirilmedi. Sunucuda <code>update.sh</code> çalıştırınca buraya gelir; ya da GitHub'daki Releases sayfasından indirin.</div></div>"#.into();
     }
-    format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
+    format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir; macOS ilk açılışta uygulamaya sağ tıklayıp <b>Aç</b> demek gerekir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
         files.iter().map(|(n, sz)| format!(r#"<a href="/indir/{}">⬇ {} <small>{:.0} MB</small></a>"#, esc(n), label(n), *sz as f64 / 1048576.0)).collect::<String>())
 }
 const URL_SET: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS.add(b' ').add(b'"').add(b'#').add(b'%').add(b'?').add(b'/').add(b'\\');
@@ -93,9 +102,7 @@ const URL_SET: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS.add(b' 
 /// [{"app":"posm","version":"1.3.0","platform":"android","file":"…","url":"/indir/…","size":…}]
 pub fn apps_json(st: &AppState) -> serde_json::Value {
     let list: Vec<serde_json::Value> = download_files(st).into_iter().filter_map(|(n, size)| {
-        let (stem, platform) = if let Some(x) = n.strip_suffix("-setup.exe") { (x, "windows") }
-            else if let Some(x) = n.strip_suffix(".apk") { (x, "android") }
-            else if let Some(x) = n.strip_suffix(".msi") { (x, "windows") } else { return None };
+        let (stem, platform, _) = kind(&n)?;
         let rest = stem.strip_prefix("renstek-")?;
         let (app, ver) = rest.split_once('-')?;
         if ver.is_empty() || !ver.chars().all(|c| c.is_ascii_digit() || c == '.') { return None; }

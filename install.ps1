@@ -67,7 +67,7 @@ try {
   New-Item -ItemType Directory -Force -Path $dl | Out-Null
   foreach ($r in 'pms', 'pos', 'posm') {
     try { $rel2 = Invoke-RestMethod -Uri "https://api.github.com/repos/tunagirit/renstek-$r/releases/latest" -UseBasicParsing } catch { continue }
-    $assets = @($rel2.assets | Where-Object { $_.name -match '\.(apk|exe|msi)$' })
+    $assets = @($rel2.assets | Where-Object { $_.name -match '\.(apk|exe|msi|dmg|AppImage|deb)$' })
     foreach ($a in $assets) {
       $f = Join-Path $dl $a.name
       if (-not (Test-Path $f)) { Invoke-WebRequest -Uri $a.browser_download_url -OutFile $f -UseBasicParsing; Write-Host "uygulama:    $($a.name)" }

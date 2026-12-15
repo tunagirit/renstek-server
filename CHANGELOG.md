@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## [2.2.0] – 2026-12-15
+
+### Eklenenler
+- **macOS'a kurulum:** aynı kurulum komutu Mac'te de çalışır; sunucu arka plan servisi (launchd) olarak kurulur. Intel Mac için de hazır program derlenir
+- **Android'e kurulum (Termux):** eski bir telefon ya da tablet sunucu olabilir; telefon uyusa da çalışır, Termux:Boot ile açılışta başlar
+- Cihaz uygulamaları listesine macOS (.dmg) ve Linux (.AppImage, .deb) kurulumları eklendi; masaüstü uygulamaları bunlarla da kendini günceller
+
 ## [2.1.0] – 2026-12-15
 
 ### Eklenenler

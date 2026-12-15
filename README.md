@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v2.1.0-455a64?style=for-the-badge" alt="v2.1.0">
+  <img src="https://img.shields.io/badge/version-v2.2.0-455a64?style=for-the-badge" alt="v2.2.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Rust-tek_dosya-455a64?style=for-the-badge" alt="Rust · tek dosya">
@@ -36,7 +36,11 @@ Sürekli açık kalacak herhangi bir küçük bilgisayar yeterli. Sunucu Rust il
 | **Mini PC / kasa bilgisayarı** | Windows 10, 11 | [Windows](#windows) |
 | **Raspberry Pi** 4 / 5 | Raspberry Pi OS (64-bit) | [Linux](#linux) |
 | **Sunucu** veya sanal makine (Proxmox, VMware, Hyper-V) | Linux veya Windows Server | [Linux](#linux) / [Windows](#windows) |
-| Diğer (macOS, NAS…) | macOS veya hazır program olmayan sistemler | [Elle kurulum](#elle-kurulum) |
+| **Mac** (Mac mini vb., Apple Silicon veya Intel) | macOS 11+ | [macOS](#macos) |
+| **Android telefon / tablet** (eski bir telefon olabilir) | Android 7+, Termux ile | [Android](#android) |
+| Diğer (NAS…) | hazır program olmayan sistemler | [Elle kurulum](#elle-kurulum) |
+
+**iPhone / iPad sunucu olamaz:** iOS, ekranı kapanan ya da arka plana geçen uygulamaları birkaç saniye içinde durdurur; sürekli açık bir sunucu çalıştırmaya izin vermez. iPhone ve iPad'ler Renstek'i **kullanmak** için (POSM, PMSM) bağlanır.
 
 **Öneriler:** cihazı modeme **kabloyla** bağlayın, modemden ona **sabit IP** verin (DHCP rezervasyonu) ve mümkünse küçük bir **UPS**'e takın. Raspberry Pi'de SD kart yerine USB SSD kullanmak veri güvenliğini artırır.
 
@@ -60,6 +64,27 @@ Betik şunları yapar:
 6. Bağlanılacak adresleri ekrana yazar
 
 Farklı port veya klasör için: `PORT=8080 RENSTEK_DIR=/srv/renstek bash install.sh`
+
+## macOS
+Terminal'i açıp aynı komutu çalıştırın:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tunagirit/renstek-server/main/install.sh | bash
+```
+
+Sunucu arka plan servisi olarak kurulur (launchd), çökerse yeniden açılır. Mac oturum açıkken çalışır: sürekli açık kalacak bir Mac'te **Sistem Ayarları → Kullanıcılar ve Gruplar → Otomatik oturum açma**'yı ve uykuya geçmeyi kapatın. `git` yoksa macOS komut satırı araçlarını kurmayı önerir (`xcode-select --install`).
+
+## Android
+Eski bir Android telefon ya da tablet de sunucu olabilir. Play Store'daki sürüm eski olduğu için **Termux**'u [F-Droid](https://f-droid.org/packages/com.termux/) ya da [GitHub](https://github.com/termux/termux-app/releases) üzerinden kurun, açın ve şunu yazın:
+
+```bash
+pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/tunagirit/renstek-server/main/install.sh | bash
+```
+
+- Telefon uyusa da sunucu çalışır (Termux uyandırma kilidi).
+- Telefon yeniden açılınca sunucunun da açılması için **Termux:Boot** eklentisini kurup bir kez açın.
+- **Ayarlar → Pil** bölümünde Termux için pil kısıtlamasını kaldırın; telefonu şarjda ve Wi-Fi'da tutun.
+- Durdurmak: `~/renstek/renstek-start.sh stop`
 
 ## Windows
 Windows 10, 11 ve Windows Server 2019 ve üstünde çalışır (x64 ve ARM).
@@ -207,7 +232,7 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | GET | `/api/events` | Canlı değişiklik akışı (SSE) |
 | GET | `/api/backup` | Tüm verilerin JSON yedeği |
 | GET | `/indir/:dosya` | Cihaz uygulamaları (APK, Windows kurulumu) |
-| GET | `/api/apps` | İndirilebilir uygulama sürümleri (uygulamaların güncelleme denetimi) |
+| GET | `/api/apps` | İndirilebilir uygulama sürümleri: Android (.apk), Windows (-setup.exe), macOS (.dmg), Linux (.AppImage, .deb) |
 | GET | `/api/log` | İşlem kayıtları — `from`, `to` (ms), `app`, `who`, `q`, `limit`, `offset` |
 | GET | `/api/log/csv` | Aynı filtrelerle CSV (Excel) |
 | GET | `/api/log/meta` | Kayıt sayısı, en eski kayıt, saklama süresi, personel listesi |

@@ -11,21 +11,25 @@ DIR="${1:-$(cd "$(dirname "$0")/../.." && pwd)}"
 GH="https://github.com/tunagirit"
 API="https://api.github.com/repos/tunagirit"
 
-case "$(uname -m)" in
-  x86_64|amd64)          A=linux-x64 ;;
-  aarch64|arm64)         A=linux-arm64 ;;
-  armv7l|armv8l|armv6l)  A=linux-armv7 ;;
-  *) echo "Bu işlemci için hazır sunucu yok: $(uname -m)" >&2; exit 2 ;;
+# Linux (Raspberry Pi, Android/Termux dahil: statik program her Linux çekirdeğinde çalışır) ve macOS
+case "$(uname -s)/$(uname -m)" in
+  Darwin/arm64)                A=macos-arm64 ;;
+  Darwin/x86_64)               A=macos-x64 ;;
+  */x86_64|*/amd64)            A=linux-x64 ;;
+  */aarch64|*/arm64)           A=linux-arm64 ;;
+  */armv7l|*/armv8l|*/armv6l)  A=linux-armv7 ;;
+  *) echo "Bu sistem için hazır sunucu yok: $(uname -s) $(uname -m)" >&2; exit 2 ;;
 esac
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'; }
 
 # ---------- sunucu programı ----------
 BIN="$DIR/renstek-server/renstek-server"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/renstek.XXXXXX")"; trap 'rm -rf "$TMP"' EXIT
 REL="$GH/renstek-server/releases/latest/download"
 curl -fsSL "$REL/renstek-server-$A" -o "$TMP/renstek-server" || { echo "Sunucu programı indirilemedi ($A)." >&2; exit 3; }
 curl -fsSL "$REL/SHA256SUMS" -o "$TMP/SHA256SUMS" || { echo "SHA256SUMS indirilemedi." >&2; exit 3; }
 want="$(grep " renstek-server-$A\$" "$TMP/SHA256SUMS" | awk '{print $1}')"
-have="$(sha256sum "$TMP/renstek-server" | awk '{print $1}')"
+have="$(sha256 "$TMP/renstek-server")"
 [ -n "$want" ] && [ "$want" = "$have" ] || { echo "Sunucu programı doğrulanamadı (SHA-256)." >&2; exit 3; }
 chmod +x "$TMP/renstek-server"
 new="$("$TMP/renstek-server" --version)"
@@ -36,7 +40,7 @@ mv -f "$TMP/renstek-server" "$BIN"
 # ---------- cihaz uygulamaları (APK / EXE) ----------
 DL="$DIR/data/downloads"; mkdir -p "$DL"
 for r in pms pos posm; do
-  urls="$(curl -fsSL "$API/renstek-$r/releases/latest" 2>/dev/null | grep -oE '"browser_download_url": *"[^"]+\.(apk|exe|msi)"' | sed -E 's/.*"(https[^"]+)"/\1/' || true)"
+  urls="$(curl -fsSL "$API/renstek-$r/releases/latest" 2>/dev/null | grep -oE '"browser_download_url": *"[^"]+\.(apk|exe|msi|dmg|AppImage|deb)"' | sed -E 's/.*"(https[^"]+)"/\1/' || true)"
   [ -n "$urls" ] || continue
   keep=""
   for u in $urls; do
