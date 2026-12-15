@@ -14,7 +14,7 @@ set -euo pipefail
 main() {
 DIR="${RENSTEK_DIR:-$HOME/renstek}"
 PORT="${PORT:-3000}"
-REPOS="renstek-server renstek-pms renstek-pos renstek-posm"
+REPOS="renstek-server renstek-pms renstek-pmsm renstek-pos renstek-posm"
 GH="https://github.com/tunagirit"
 RUN_USER="$(id -un)"
 

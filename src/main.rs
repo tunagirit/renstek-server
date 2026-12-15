@@ -27,7 +27,7 @@ use util::*;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_BODY: usize = 20 * 1024 * 1024;
 const KEEP_BACKUPS: usize = 14;
-pub const APPS: [(&str, &str); 3] = [("renstek-pms", "Renstek PMS"), ("renstek-pos", "Renstek POS"), ("renstek-posm", "Renstek POSM")];
+pub const APPS: [(&str, &str); 4] = [("renstek-pms", "Renstek PMS"), ("renstek-pmsm", "Renstek PMSM"), ("renstek-pos", "Renstek POS"), ("renstek-posm", "Renstek POSM")];
 const LOGGED: [&str; 2] = ["renstek-pos-v1", "renstek-pms-v1"];
 pub const SETUP_KEY: &str = "renstek-setup-v1";
 pub const RETENTION: [(i64, &str); 5] = [(7, "1 hafta"), (30, "1 ay"), (90, "3 ay"), (365, "1 yıl"), (0, "Süresiz (silme)")];

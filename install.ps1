@@ -15,7 +15,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $Dir   = if ($env:RENSTEK_DIR) { $env:RENSTEK_DIR } else { Join-Path $env:SystemDrive 'Renstek' }
 $Port  = if ($env:PORT) { [int]$env:PORT } else { 3000 }
-$Repos = 'renstek-server', 'renstek-pms', 'renstek-pos', 'renstek-posm'
+$Repos = 'renstek-server', 'renstek-pms', 'renstek-pmsm', 'renstek-pos', 'renstek-posm'
 $Task  = 'Renstek Server'
 $Data  = Join-Path $Dir 'data'
 
@@ -65,7 +65,7 @@ try {
   # ---------- cihaz uygulamaları (APK / Windows kurulumları) → sunucunun ana sayfasından indirilir ----------
   $dl = Join-Path $Data 'downloads'
   New-Item -ItemType Directory -Force -Path $dl | Out-Null
-  foreach ($r in 'pms', 'pos', 'posm') {
+  foreach ($r in 'pms', 'pmsm', 'pos', 'posm') {
     try { $rel2 = Invoke-RestMethod -Uri "https://api.github.com/repos/tunagirit/renstek-$r/releases/latest" -UseBasicParsing } catch { continue }
     $assets = @($rel2.assets | Where-Object { $_.name -match '\.(apk|exe|msi|dmg|AppImage|deb)$' })
     foreach ($a in $assets) {

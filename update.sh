@@ -4,7 +4,7 @@
 # Kullanım:  bash ~/renstek/renstek-server/update.sh
 set -euo pipefail
 DIR="${RENSTEK_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
-for r in renstek-server renstek-pms renstek-pos renstek-posm; do
+for r in renstek-server renstek-pms renstek-pmsm renstek-pos renstek-posm; do
   if [ -d "$DIR/$r/.git" ]; then git -C "$DIR/$r" pull --ff-only --quiet && echo "güncellendi: $r"; fi
 done
 bash "$DIR/renstek-server/tools/fetch.sh" "$DIR"

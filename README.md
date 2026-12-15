@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v2.2.0-455a64?style=for-the-badge" alt="v2.2.0">
+  <img src="https://img.shields.io/badge/version-v2.3.0-455a64?style=for-the-badge" alt="v2.3.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Rust-tek_dosya-455a64?style=for-the-badge" alt="Rust · tek dosya">
@@ -20,7 +20,7 @@
 ## Nedir?
 **Renstek Server**, işletmenin içinde duran küçük bir sunucudur.
 
-- **[Renstek PMS](https://github.com/tunagirit/renstek-pms)**, **[Renstek POS](https://github.com/tunagirit/renstek-pos)** ve **[Renstek POSM](https://github.com/tunagirit/renstek-posm)** uygulamalarını aynı ağdaki tüm cihazlara sunar.
+- **[Renstek PMS](https://github.com/tunagirit/renstek-pms)**, **[Renstek PMSM](https://github.com/tunagirit/renstek-pmsm)**, **[Renstek POS](https://github.com/tunagirit/renstek-pos)** ve **[Renstek POSM](https://github.com/tunagirit/renstek-posm)** uygulamalarını aynı ağdaki tüm cihazlara sunar.
 - Verileri sunucudaki tek bir SQLite dosyasında saklar ve her gün otomatik yedek alır.
 - **İşlem kayıtları** tutar: hangi garson hangi masaya ne sipariş etti, notu neydi, kim hesabı kapattı, resepsiyonda kim giriş yaptı.
 - Bir cihazdaki değişikliği diğerlerine anında iletir: garson siparişi telefondan girer, kasada ve resepsiyonda hemen görünür.
@@ -110,7 +110,7 @@ Uygulamaları indirin ve [Releases](https://github.com/tunagirit/renstek-server/
 
 ```bash
 mkdir renstek && cd renstek
-for r in renstek-server renstek-pms renstek-pos renstek-posm; do git clone --depth 1 https://github.com/tunagirit/$r; done
+for r in renstek-server renstek-pms renstek-pmsm renstek-pos renstek-posm; do git clone --depth 1 https://github.com/tunagirit/$r; done
 cd renstek-server && ./renstek-server
 ```
 
@@ -130,6 +130,7 @@ Kurulumun yazdığı adresi (ör. `http://192.168.1.40:3000/`) aynı ağdaki her
 | Resepsiyon — Renstek PMS | `http://<sunucu>:3000/renstek-pms/` |
 | Kasa — Renstek POS | `http://<sunucu>:3000/renstek-pos/` |
 | Garson telefonu — Renstek POSM | `http://<sunucu>:3000/renstek-posm/` |
+| Otel personeli telefonu — Renstek PMSM | `http://<sunucu>:3000/renstek-pmsm/` |
 
 ### Uygulama olarak yükleme
 Uygulamalar telefona ve bilgisayara uygulama gibi yüklenebilir (PWA). Tarayıcılar yükleme için **HTTPS** ister; yerel sunucu ise `http://` ile çalışır. Bu yüzden her cihazda bir kez şu ayarı açın:

@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## [2.3.0] – 2026-12-15
+
+### Eklenenler
+- **Renstek PMSM:** otel personeli uygulaması sunucudan `/renstek-pmsm/` adresinde açılır; kurulum ve güncelleme betikleri onu da indirir, Android uygulaması ana sayfadaki **Cihaz uygulamaları**'na gelir
+- **Kurulum → Otel personeli:** oda görevlisi, kat şefi, teknik servis, resepsiyon ve müdürler ad, görev ve 4 haneli PIN ile eklenir; PMSM'ye kendi PIN'leriyle girerler, PMS'teki personel listesi buradan gelir
+
 ## [2.2.0] – 2026-12-15
 
 ### Eklenenler

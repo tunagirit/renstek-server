@@ -39,7 +39,7 @@ mv -f "$TMP/renstek-server" "$BIN"
 
 # ---------- cihaz uygulamaları (APK / EXE) ----------
 DL="$DIR/data/downloads"; mkdir -p "$DL"
-for r in pms pos posm; do
+for r in pms pmsm pos posm; do
   urls="$(curl -fsSL "$API/renstek-$r/releases/latest" 2>/dev/null | grep -oE '"browser_download_url": *"[^"]+\.(apk|exe|msi|dmg|AppImage|deb)"' | sed -E 's/.*"(https[^"]+)"/\1/' || true)"
   [ -n "$urls" ] || continue
   keep=""

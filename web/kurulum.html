@@ -129,6 +129,7 @@ const STEPS = [
   { id: 'biz', n: 'İşletme', d: 'Tür ve bilgiler' },
   { id: 'types', n: 'Oda tipleri', d: 'Kapasite ve fiyat', hotel: true },
   { id: 'floors', n: 'Katlar', d: 'Blok blok çizim', hotel: true },
+  { id: 'hstaff', n: 'Otel personeli', d: 'Görev ve PIN', hotel: true },
   { id: 'rest', n: 'Restoran', d: 'Satış noktası ve masalar', rest: true },
   { id: 'staff', n: 'Garsonlar', d: 'İsim ve PIN' },
   { id: 'save', n: 'Kaydet', d: 'Kontrol ve uygula' }
@@ -158,6 +159,7 @@ function defaults() {
     outlets: [{ id: 'rest', n: 'Restoran', areas: [{ n: 'Salon', pre: 'S', cnt: 12, seats: 4 }, { n: 'Teras', pre: 'T', cnt: 8, seats: 4 }] }],
     roomService: true,
     staff: [{ n: '', pin: '' }],
+    hstaff: [{ n: '', role: 'Oda görevlisi', pin: '' }],
     menu: 'sample'
   };
 }
@@ -323,6 +325,16 @@ P.staff = () => `<div class="card"><h2>Garsonlar</h2><p class="lead">Garsonlar t
   <div class="row" style="margin-top:10px"><button class="btn sm" data-a="addStaff">＋ Garson ekle</button><button class="btn sm" data-a="pins" title="PIN'i boş olanlara rastgele PIN verir">Boş PIN'leri doldur</button></div>
   <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
 
+const HROLES = ['Oda görevlisi', 'Kat şefi', 'Teknik servis', 'Resepsiyon', 'Müdür'];
+P.hstaff = () => `<div class="card"><h2>Otel personeli</h2><p class="lead">Çalışanlar telefonda <b>Renstek PMSM</b>'ye adlarına dokunup 4 haneli PIN ile girer. Oda görevlileri kendi katlarının odalarını görür, kat şefi temizlenen odaları kontrol edip onaylar, teknik servis arızaları kapatır. Hangi katın hangi oda görevlisinde olduğu PMS'te <b>Kat hizmetleri</b> sayfasından seçilir.</p>
+  <table class="t"><tr><th>Ad soyad</th><th style="width:190px">Görev</th><th style="width:130px">PIN (4 rakam)</th><th style="width:40px"></th></tr>
+  ${C.hstaff.map((p, i) => `<tr><td><input data-in="hName" data-x="${i}" value="${esc(p.n)}" placeholder="ör. Fatma Demir" maxlength="40"></td>
+    <td><select data-in="hRole" data-x="${i}">${HROLES.map(r => `<option ${p.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
+    <td><input data-in="hPin" data-x="${i}" value="${esc(p.pin)}" inputmode="numeric" maxlength="4" placeholder="••••" class="${p.pin && !/^\d{4}$/.test(p.pin) ? 'bad' : ''}"></td>
+    <td><button class="ib" data-a="delH" data-x="${i}" title="Sil">✕</button></td></tr>`).join('')}</table>
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-a="addH">＋ Personel ekle</button><button class="btn sm" data-a="pinsH" title="PIN'i boş olanlara rastgele PIN verir">Boş PIN'leri doldur</button></div>
+  <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
+
 function issues() {
   const out = [], add = (step, msg) => out.push({ step, msg });
   if (!C.name.trim()) add('biz', 'İşletme adını girin');
@@ -348,6 +360,7 @@ function issues() {
   const st = C.staff.filter(p => p.n.trim() || p.pin);
   if (rest() && !st.length) add('staff', 'En az bir garson ekleyin');
   const sn = new Set(); st.forEach(p => { if (!p.n.trim()) add('staff', 'Adı boş bir garson var'); else if (sn.has(p.n.trim().toLocaleLowerCase('tr'))) add('staff', 'Aynı adlı iki garson var: ' + p.n); sn.add(p.n.trim().toLocaleLowerCase('tr')); if (!/^\d{4}$/.test(p.pin)) add('staff', `${p.n || 'Garson'}: PIN 4 rakam olmalı`); });
+  if (hotel()) { const hn = new Set(); C.hstaff.filter(p => p.n.trim() || p.pin).forEach(p => { const k = p.n.trim().toLocaleLowerCase('tr'); if (!k) add('hstaff', 'Adı boş bir personel var'); else if (hn.has(k)) add('hstaff', 'Aynı adlı iki personel var: ' + p.n); hn.add(k); if (!/^\d{4}$/.test(p.pin)) add('hstaff', `${p.n || 'Personel'}: PIN 4 rakam olmalı`); }); }
   if (!SRV.hasPass) { if (UI.p1.length < 4) add('save', 'Yönetici şifresi en az 4 karakter olmalı'); else if (UI.p1 !== UI.p2) add('save', 'Yönetici şifreleri aynı değil'); }
   return out;
 }
@@ -356,7 +369,7 @@ P.save = () => {
   const staff = C.staff.filter(p => p.n.trim()).length;
   return `<div class="card"><h2>Kontrol et ve kaydet</h2><p class="lead">Kaydettiğinizde sunucuya bağlı tüm PMS, POS ve garson telefonları birkaç saniye içinde bu kuruluma geçer. Kurulumu daha sonra yine buradan değiştirebilirsiniz.</p>
   <div class="sum">${hotel() ? `<div><b>${C.floors.length}</b><span>kat</span></div><div><b>${rooms}</b><span>oda · ${Object.keys(C.types).length} tip</span></div>` : ''}
-    ${rest() ? `<div><b>${C.outlets.length}</b><span>satış noktası</span></div><div><b>${tables}</b><span>masa</span></div>` : ''}<div><b>${staff}</b><span>garson</span></div></div>
+    ${rest() ? `<div><b>${C.outlets.length}</b><span>satış noktası</span></div><div><b>${tables}</b><span>masa</span></div>` : ''}${rest() ? `<div><b>${staff}</b><span>garson</span></div>` : ''}${hotel() ? `<div><b>${C.hstaff.filter(p => p.n.trim()).length}</b><span>otel personeli</span></div>` : ''}</div>
   ${is.length ? `<ul class="issues">${is.map(x => `<li data-a="go" data-s="${x.step}">⚠ ${esc(x.msg)}</li>`).join('')}</ul>` : '<div class="okbox">✓ Her şey hazır</div>'}
   ${!SRV.hasPass ? `<h3>Yönetici şifresi</h3><p class="hint" style="margin-top:0">Kurulumu korur: daha sonra değiştirmek için bu şifre sorulur. Garson ve kasiyerlerle paylaşmayın.</p>
     <div class="grid g2"><label class="f">Şifre<input type="password" data-in="p1" value="${esc(UI.p1)}" autocomplete="new-password"></label><label class="f">Şifre (tekrar)<input type="password" data-in="p2" value="${esc(UI.p2)}" autocomplete="new-password"></label></div>` : ''}
@@ -364,7 +377,7 @@ P.save = () => {
   <label class="check"><input type="checkbox" data-in="wipe" ${UI.wipe ? 'checked' : ''}><span><b>${SRV.done ? 'Tüm satış ve rezervasyon kayıtlarını sil' : 'Demo verileri temizle ve gerçek kullanıma başla'}</b><span>${SRV.done ? 'Adisyonlar, raporlar, rezervasyonlar ve bakım kayıtları silinir. Yalnızca baştan başlamak istiyorsanız işaretleyin.' : 'Örnek adisyonlar, raporlar, rezervasyonlar ve bakım kayıtları silinir.'}</span></span></label>
   ${UI.wipe && rest() ? `<label class="check"><input type="checkbox" data-in="menu" ${C.menu !== 'empty' ? 'checked' : ''}><span><b>Örnek menüyle başla</b><span>Kahvaltı, ana yemek, içecek… hazır ürünler eklenir; POS'taki Ürünler sayfasından düzenlenir. İşaretlemezseniz menü boş başlar.</span></span></label>` : ''}
   <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri lg" data-a="save" ${is.length || UI.saving ? 'disabled' : ''}>${UI.saving ? 'Kaydediliyor…' : SRV.done ? 'Kaydet ve uygula' : 'Kurulumu tamamla'}</button></div></div>
-  ${SRV.done ? `<div class="card"><h2>Uygulamalar</h2><p class="lead" style="margin-bottom:8px">Cihazlarda şu adresleri açın:</p>${[['renstek-pms', 'Renstek PMS'], ['renstek-pos', 'Renstek POS'], ['renstek-posm', 'Renstek POSM (garson telefonu)']].map(([k, n]) => `<div><a href="/${k}/">${n}</a> <span class="hint">${location.origin}/${k}/</span></div>`).join('')}</div>` : ''}`;
+  ${SRV.done ? `<div class="card"><h2>Uygulamalar</h2><p class="lead" style="margin-bottom:8px">Cihazlarda şu adresleri açın:</p>${[['renstek-pms', 'Renstek PMS'], ['renstek-pmsm', 'Renstek PMSM (otel personeli telefonu)'], ['renstek-pos', 'Renstek POS'], ['renstek-posm', 'Renstek POSM (garson telefonu)']].map(([k, n]) => `<div><a href="/${k}/">${n}</a> <span class="hint">${location.origin}/${k}/</span></div>`).join('')}</div>` : ''}`;
 };
 
 /* ---------- çizim ---------- */
@@ -457,6 +470,9 @@ const A = {
   addArea: t => { const o = C.outlets[+t.dataset.o]; o.areas.push({ n: '', pre: '', from: o.areas.reduce((m, a) => (a.pre ? m : Math.max(m, (+a.from || 1) + (+a.cnt || 0))), 1), cnt: 4, seats: 4 }); changed(); render(); },
   delArea: t => { C.outlets[+t.dataset.o].areas.splice(+t.dataset.x, 1); changed(); render(); },
   addStaff: () => { C.staff.push({ n: '', pin: '' }); changed(); render(); setTimeout(() => { const el = document.querySelectorAll('[data-in="sName"]'); el[el.length - 1]?.focus(); }); },
+  addH: () => { C.hstaff.push({ n: '', role: 'Oda görevlisi', pin: '' }); changed(); render(); setTimeout(() => { const el = document.querySelectorAll('[data-in="hName"]'); el[el.length - 1]?.focus(); }); },
+  delH: t => { C.hstaff.splice(+t.dataset.x, 1); changed(); render(); },
+  pinsH: () => { const used = new Set(C.hstaff.map(p => p.pin)); C.hstaff.forEach(p => { if (!/^\d{4}$/.test(p.pin)) { let x; do { x = String(Math.floor(1000 + Math.random() * 9000)); } while (used.has(x)); used.add(x); p.pin = x; } }); changed(); render(); },
   delStaff: t => { C.staff.splice(+t.dataset.x, 1); changed(); render(); },
   pins: () => { const used = new Set(C.staff.map(p => p.pin)); C.staff.forEach(p => { if (!/^\d{4}$/.test(p.pin)) { let x; do { x = String(Math.floor(1000 + Math.random() * 9000)); } while (used.has(x)); used.add(x); p.pin = x; } }); changed(); render(); },
   discard: () => { if (!confirm('Kaydedilmemiş değişiklikler silinsin mi?')) return; localStorage.removeItem(DRAFT); load(); },
@@ -474,6 +490,8 @@ const IN = {
   aCnt: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].cnt = Math.max(0, Math.min(200, +v || 0)); preview(t); },
   aSeats: (v, t) => { C.outlets[+t.dataset.o].areas[+t.dataset.x].seats = Math.max(1, +v || 1); },
   rs: (v, t) => { C.roomService = t.checked; },
+  hName: (v, t) => { C.hstaff[+t.dataset.x].n = v; }, hRole: (v, t) => { C.hstaff[+t.dataset.x].role = v; },
+  hPin: (v, t) => { t.value = v.replace(/\D/g, '').slice(0, 4); C.hstaff[+t.dataset.x].pin = t.value; t.classList.toggle('bad', !!t.value && !/^\d{4}$/.test(t.value)); },
   sName: (v, t) => { C.staff[+t.dataset.x].n = v; }, sPin: (v, t) => { t.value = v.replace(/\D/g, '').slice(0, 4); C.staff[+t.dataset.x].pin = t.value; t.classList.toggle('bad', !!t.value && !/^\d{4}$/.test(t.value)); },
   p1: v => { UI.p1 = v; return 'soft'; }, p2: v => { UI.p2 = v; return 'soft'; },
   wipe: (v, t) => { UI.wipe = t.checked; return true; }, menu: (v, t) => { C.menu = t.checked ? 'sample' : 'empty'; }
@@ -514,6 +532,7 @@ async function save() {
     }
     const data = clone(C);
     data.staff = data.staff.filter(p => p.n.trim()).map(p => ({ n: p.n.trim(), pin: p.pin }));
+    data.hstaff = hotel() ? data.hstaff.filter(p => p.n.trim()).map(p => ({ n: p.n.trim(), role: p.role, pin: p.pin })) : [];
     if (!hotel()) data.floors = [];
     if (!rest()) data.outlets = [];
     if (C.biz === 'hotel') data.roomService = true;
@@ -560,6 +579,7 @@ async function load() {
     else { C = doc.data ? doc.data : defaults(); dirty = false; }
     C = { ...defaults(), ...C };
     if (!C.staff.length) C.staff.push({ n: '', pin: '' });
+    if (!C.hstaff || !C.hstaff.length) C.hstaff = [{ n: '', role: 'Oda görevlisi', pin: '' }];
     UI.wipe = !SRV.done; UI.type = Object.keys(C.types)[0];
     render();
     if (dirty) toast('Kaydedilmemiş değişikliklerinizle devam ediyorsunuz');
