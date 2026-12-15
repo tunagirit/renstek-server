@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v2.3.0-455a64?style=for-the-badge" alt="v2.3.0">
+  <img src="https://img.shields.io/badge/version-v2.4.0-455a64?style=for-the-badge" alt="v2.4.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
   <img src="https://img.shields.io/badge/Rust-tek_dosya-455a64?style=for-the-badge" alt="Rust · tek dosya">
@@ -175,6 +175,26 @@ Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kayd
 
 Kayıtlar `data/renstek.db` içinde tutulur; günlük JSON yedeğine dahil değildir.
 
+## Güncelleme
+
+Sunucunun ana sayfasındaki **Güncelleme** kartında **Şimdi güncelle**'ye basın (yönetici şifresi varsa sorulur). Her sistemde (Windows, Linux, macOS, Android/Termux) aynı şekilde çalışır:
+
+1. PMS, PMSM, POS ve POSM'nin son sürümü indirilir.
+2. Cihaz uygulamalarının (Android APK, Windows, macOS, Linux) kurulum dosyaları indirilir.
+3. Sunucu programı yeni sürümü indirir, SHA-256 ile doğrular, kendini değiştirip yeniden başlar.
+
+Sunucu 6 saatte bir GitHub'ı denetler ve yeni sürüm varsa kartta gösterir. Güncellemeden sonra:
+
+- **Açık ekranlar** (tarayıcı, ana ekran uygulaması, iPhone/iPad): "Yeni sürüm yüklendi · **Yenile**" bildirimi çıkar.
+- **Masaüstü ve Android uygulamaları:** "Yeni sürüm hazır · **Güncelle**" bildirimi çıkar. Uygulama kurulum dosyasını sunucudan alıp kendini günceller:
+  - Windows: kurulum sessizce çalışır.
+  - macOS: uygulama paketi yerinde değiştirilir.
+  - Linux AppImage: dosya değiştirilir.
+  - Linux deb: yönetici şifresi penceresi açılır.
+  - Android: sistemin kurulum onayı istenir.
+
+Uygulamaların ayarlarında **Güncellemeleri denetle** düğmesi de vardır. Komut satırından güncellemek için aşağıdaki **Güncelle** satırındaki komutlar da çalışmaya devam eder.
+
 ## Yönetim
 
 | İş | Linux | Windows (Yönetici PowerShell) |
@@ -234,6 +254,9 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | GET | `/api/backup` | Tüm verilerin JSON yedeği |
 | GET | `/indir/:dosya` | Cihaz uygulamaları (APK, Windows kurulumu) |
 | GET | `/api/apps` | İndirilebilir uygulama sürümleri: Android (.apk), Windows (-setup.exe), macOS (.dmg), Linux (.AppImage, .deb) |
+| GET | `/api/version` | Sunucudaki web uygulamalarının sürümleri — açık sayfalar "Yenile" önerir |
+| GET | `/api/update` | Güncelleme durumu; `?check=1` GitHub'ı hemen denetler |
+| POST | `/api/update` | Sunucuyu, uygulamaları ve kurulum dosyalarını günceller (şifre varsa `X-Renstek-Admin`) |
 | GET | `/api/log` | İşlem kayıtları — `from`, `to` (ms), `app`, `who`, `q`, `limit`, `offset` |
 | GET | `/api/log/csv` | Aynı filtrelerle CSV (Excel) |
 | GET | `/api/log/meta` | Kayıt sayısı, en eski kayıt, saklama süresi, personel listesi |

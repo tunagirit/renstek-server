@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## [2.4.0] – 2026-12-15
+
+### Eklenenler
+- **Uygulamanın içinden güncelleme:** ana sayfadaki **Güncelleme** kartından tek düğmeyle sunucu programı, PMS · PMSM · POS · POSM ve cihaz uygulamalarının kurulum dosyaları GitHub'daki son sürüme getirilir. Windows, Linux, macOS ve Android/Termux'ta çalışır; sunucu programı SHA-256 ile doğrulanır, kendini değiştirip yeniden başlar. Veriler korunur
+- Sunucu 6 saatte bir yeni sürüm olup olmadığını denetler ve ana sayfada gösterir
+- `/api/version`: açık ekranlar sunucu güncellenince "Yeni sürüm yüklendi · Yenile" bildirimi gösterir (iPhone/iPad dahil)
+- `/api/update`: güncelleme durumu ve başlatma (yönetici şifresi gerekir)
+
+### Değişenler
+- Yeniden başlarken adres meşgulse sunucu 10 saniyeye kadar bekler
+
 ## [2.3.0] – 2026-12-15
 
 ### Eklenenler

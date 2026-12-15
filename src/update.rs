@@ -1,0 +1,275 @@
+//! Kendi kendine güncelleme: ana sayfadaki "Güncelle" düğmesi sunucu programını, web uygulamalarını
+//! (PMS, PMSM, POS, POSM) ve cihaz uygulamalarının kurulum dosyalarını GitHub'daki son sürüme getirir.
+//! Windows, Linux (Raspberry Pi), macOS ve Android/Termux'ta aynı şekilde çalışır; indirme için
+//! sistemdeki curl ve tar kullanılır (Windows 10/11, macOS ve Linux'ta hazır gelir).
+//! Verilere (veritabanı, yedekler) dokunulmaz.
+use crate::*;
+use sha2::Digest;
+use std::process::Command;
+use std::sync::LazyLock;
+use std::time::Duration;
+
+const OWNER: &str = "tunagirit";
+const REPOS: [&str; 5] = ["renstek-server", "renstek-pms", "renstek-pmsm", "renstek-pos", "renstek-posm"];
+const CHECK_EVERY_MS: i64 = 6 * 3600 * 1000;
+
+#[derive(Default)]
+struct Upd { running: bool, log: Vec<String>, result: Option<(bool, String)>, check: Option<Value>, checked: i64 }
+static U: LazyLock<Mutex<Upd>> = LazyLock::new(|| Mutex::new(Upd::default()));
+/// Çalışan programın yolu: açılışta alınır (Linux'ta dosya değiştirildikten sonra current_exe "(deleted)" döndürür)
+static EXE: LazyLock<Option<PathBuf>> = LazyLock::new(|| std::env::current_exe().ok());
+
+/// Açılışta: program yolunu kaydet, Windows'ta önceki güncellemeden kalan eski programı sil
+pub fn init() {
+    if let Some(exe) = EXE.as_ref() { let _ = std::fs::remove_file(old_path(exe)); }
+}
+fn old_path(exe: &Path) -> PathBuf { exe.with_file_name(if cfg!(windows) { "renstek-server.old.exe" } else { "renstek-server.old" }) }
+
+/// GitHub Releases'teki sunucu dosyasının adı (Android/Termux statik Linux programını kullanır)
+fn asset() -> Option<&'static str> {
+    if cfg!(windows) { Some("renstek-server-windows-x64.exe") }
+    else if cfg!(all(target_os = "macos", target_arch = "aarch64")) { Some("renstek-server-macos-arm64") }
+    else if cfg!(target_os = "macos") { Some("renstek-server-macos-x64") }
+    else if cfg!(target_arch = "x86_64") { Some("renstek-server-linux-x64") }
+    else if cfg!(target_arch = "aarch64") { Some("renstek-server-linux-arm64") }
+    else if cfg!(target_arch = "arm") { Some("renstek-server-linux-armv7") }
+    else { None }
+}
+
+pub fn newer(a: &str, b: &str) -> bool {
+    let p = |v: &str| v.trim_start_matches('v').split('.').map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    let (a, b) = (p(a), p(b));
+    for i in 0..3 { let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0)); if x != y { return x > y; } }
+    false
+}
+
+/* ---------- web uygulamalarının diskteki sürümü (index.html içindeki const VERSION) ---------- */
+static VCACHE: LazyLock<Mutex<HashMap<PathBuf, (std::time::SystemTime, Option<String>)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+fn local_version(dir: &Path) -> Option<String> {
+    let f = dir.join("index.html");
+    let mt = std::fs::metadata(&f).and_then(|m| m.modified()).ok()?;
+    if let Some((t, v)) = VCACHE.lock().unwrap().get(&f) { if *t == mt { return v.clone(); } }
+    let text = std::fs::read_to_string(&f).ok()?;
+    let v = text.find("const VERSION = '").and_then(|i| { let r = &text[i + 17..]; r.find('\'').map(|j| r[..j].to_string()) })
+        .filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'));
+    VCACHE.lock().unwrap().insert(f, (mt, v.clone()));
+    v
+}
+/// /api/version — açık sayfalar sunucudaki sürümle kendi sürümünü karşılaştırıp "Yenile" önerir
+/// {"server":"2.4.0","apps":{"pms":"1.4.1","pmsm":"1.0.1",…}}
+pub fn version_json(st: &AppState) -> Value {
+    let apps: serde_json::Map<String, Value> = APPS.iter().filter_map(|(id, _)| {
+        let v = local_version(&st.cfg.apps_dir.join(id))?;
+        Some((id.trim_start_matches("renstek-").to_string(), Value::String(v)))
+    }).collect();
+    json!({ "server": VERSION, "apps": apps })
+}
+
+/* ---------- curl / tar / git ---------- */
+fn cmd(p: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new(p);
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }   // konsol penceresi açılmasın
+    c
+}
+fn run(c: &mut Command, what: &str) -> Result<String, String> {
+    let o = c.output().map_err(|e| format!("{what} çalıştırılamadı: {e}"))?;
+    if o.status.success() { Ok(String::from_utf8_lossy(&o.stdout).to_string()) }
+    else { let e = String::from_utf8_lossy(&o.stderr).trim().to_string(); Err(if e.is_empty() { format!("{what} başarısız") } else { e }) }
+}
+fn curl_args(c: &mut Command) -> &mut Command { c.args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-A", "renstek-server"]) }
+fn get_text(url: &str) -> Result<String, String> { run(curl_args(&mut cmd("curl")).arg(url), "curl") }
+fn get_file(url: &str, out: &Path) -> Result<(), String> {
+    let part = out.with_extension("part");
+    run(curl_args(&mut cmd("curl")).arg("-o").arg(&part).arg(url), "curl")?;
+    std::fs::rename(&part, out).map_err(|e| e.to_string())
+}
+struct Rel { tag: String, assets: Vec<(String, String)> }
+fn latest(repo: &str) -> Result<Rel, String> {
+    let t = get_text(&format!("https://api.github.com/repos/{OWNER}/{repo}/releases/latest"))?;
+    let v: Value = serde_json::from_str(&t).map_err(|_| "GitHub yanıtı okunamadı".to_string())?;
+    let tag = s(&v, "tag_name").trim_start_matches('v').to_string();
+    if tag.is_empty() { return Err("sürüm bulunamadı".into()); }
+    Ok(Rel { tag, assets: arr(&v, "assets").iter().map(|a| (s(a, "name"), s(a, "browser_download_url"))).collect() })
+}
+fn has_git() -> bool { cmd("git").arg("--version").output().map(|o| o.status.success()).unwrap_or(false) }
+
+/* ---------- denetim ---------- */
+fn check(st: &AppState) -> Value {
+    let server = match latest("renstek-server") { Ok(r) => r.tag, Err(e) => return json!({ "error": format!("GitHub'a ulaşılamadı: {e}"), "time": now_ms() }) };
+    let apps: Vec<Value> = APPS.iter().map(|(id, name)| {
+        let cur = local_version(&st.cfg.apps_dir.join(id));
+        let lat = latest(id).ok().map(|r| r.tag);
+        let up = matches!((&cur, &lat), (Some(c), Some(l)) if newer(l, c)) || (cur.is_none() && lat.is_some());
+        json!({ "id": id, "name": name, "current": cur, "latest": lat, "update": up })
+    }).collect();
+    let any = newer(&server, VERSION) || apps.iter().any(|a| a["update"] == true);
+    json!({ "server": { "current": VERSION, "latest": server, "update": newer(&server, VERSION) }, "apps": apps, "update": any, "time": now_ms() })
+}
+/// GET /api/update — durum; force ile GitHub yeniden denetlenir (aksi halde 6 saatlik sonuç)
+pub fn status(st: &AppState, force: bool) -> Value {
+    let stale = { let u = U.lock().unwrap(); !u.running && (force || now_ms() - u.checked > CHECK_EVERY_MS) };
+    if stale {
+        let c = check(st);
+        let mut u = U.lock().unwrap(); u.check = Some(c); u.checked = now_ms();
+    }
+    let u = U.lock().unwrap();
+    json!({ "current": VERSION, "running": u.running, "log": u.log, "check": u.check,
+            "result": u.result.as_ref().map(|(ok, m)| json!({ "ok": ok, "msg": m })), "auto": asset().is_some() })
+}
+/// Arka planda 6 saatte bir denetle (ana sayfada "Yeni sürüm var" görünsün diye)
+pub fn spawn_checker(st: S) {
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(90)).await;
+        loop {
+            let s2 = st.clone();
+            let _ = tokio::task::spawn_blocking(move || status(&s2, false)).await;
+            tokio::time::sleep(Duration::from_secs(3600)).await;
+        }
+    });
+}
+
+/* ---------- güncelleme ---------- */
+fn say(m: impl Into<String>) { let m = m.into(); println!("güncelleme: {m}"); U.lock().unwrap().log.push(m); }
+
+/// POST /api/update — güncellemeyi başlatır; false: zaten sürüyor
+pub fn start(st: S) -> bool {
+    {
+        let mut u = U.lock().unwrap();
+        if u.running { return false; }
+        u.running = true; u.log.clear(); u.result = None;
+    }
+    std::thread::spawn(move || {
+        let r = update_all(&st);
+        let restart = matches!(r, Ok(true));
+        {
+            let mut u = U.lock().unwrap();
+            u.result = Some(match &r {
+                Ok(true) => (true, "Sunucu yeni sürümle yeniden başlatılıyor…".into()),
+                Ok(false) => (true, "Güncelleme tamamlandı.".into()),
+                Err(e) => (false, e.clone()),
+            });
+            u.checked = 0;
+            u.running = restart;   // yeniden başlarken ikinci kez basılmasın
+        }
+        if restart { std::thread::sleep(Duration::from_millis(1500)); backup(&st, true); restart_self(); }
+    });
+    true
+}
+
+fn update_all(st: &AppState) -> Result<bool, String> {
+    let tmp = st.cfg.data_dir.join(".guncelleme");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("Geçici klasör oluşturulamadı: {e}"))?;
+    let r = update_inner(st, &tmp);
+    let _ = std::fs::remove_dir_all(&tmp);
+    r
+}
+fn update_inner(st: &AppState, tmp: &Path) -> Result<bool, String> {
+    // 1) web uygulamaları (PMS, PMSM, POS, POSM) ve sunucu klasöründeki betikler
+    let git = has_git();
+    let mut errors = 0;
+    for r in REPOS {
+        let dir = st.cfg.apps_dir.join(r);
+        let before = local_version(&dir);
+        let res = if git && dir.join(".git").exists() {
+            run(cmd("git").arg("-C").arg(&dir).args(["pull", "--ff-only", "-q"]), "git").map(|_| ())
+        } else {
+            let f = tmp.join(format!("{r}.tar.gz"));
+            get_file(&format!("https://codeload.github.com/{OWNER}/{r}/tar.gz/refs/heads/main"), &f)
+                .and_then(|_| std::fs::create_dir_all(&dir).map_err(|e| e.to_string()))
+                .and_then(|_| run(cmd("tar").arg("-xzf").arg(&f).arg("--strip-components=1").arg("-C").arg(&dir), "tar").map(|_| ()))
+        };
+        match res {
+            Ok(()) => {
+                let after = local_version(&dir);
+                say(match (r, &before, &after) {
+                    ("renstek-server", _, _) => "Sunucu betikleri güncellendi".to_string(),
+                    (_, None, Some(a)) => format!("{} v{a} indirildi", name(r)),
+                    (_, Some(b), Some(a)) if b != a => format!("{} v{b} → v{a}", name(r)),
+                    (_, _, Some(a)) => format!("{} v{a} güncel", name(r)),
+                    _ => format!("{} güncellendi", name(r)),
+                });
+            }
+            Err(e) => { errors += 1; say(format!("{} güncellenemedi: {}", name(r), first_line(&e))); }
+        }
+    }
+
+    // 2) cihaz uygulamalarının kurulum dosyaları (APK, EXE, DMG, AppImage, DEB) → <veri>/downloads
+    let dl = st.cfg.data_dir.join("downloads");
+    std::fs::create_dir_all(&dl).map_err(|e| e.to_string())?;
+    for (id, _) in APPS {
+        let short = id.trim_start_matches("renstek-");
+        let Ok(rel) = latest(id) else { continue };
+        let files: Vec<&(String, String)> = rel.assets.iter()
+            .filter(|(n, _)| [".apk", ".exe", ".msi", ".dmg", ".AppImage", ".deb"].iter().any(|x| n.ends_with(x))).collect();
+        if files.is_empty() { continue; }
+        let mut got = 0;
+        for (n, url) in &files {
+            let f = dl.join(n);
+            if f.exists() { continue; }
+            match get_file(url, &f) { Ok(()) => got += 1, Err(e) => { errors += 1; say(format!("{n} indirilemedi: {}", first_line(&e))); } }
+        }
+        let prefix = format!("renstek-{short}-");
+        for e in std::fs::read_dir(&dl).map(|r| r.filter_map(|e| e.ok()).collect::<Vec<_>>()).unwrap_or_default() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with(&prefix) && !files.iter().any(|(f, _)| *f == n) { let _ = std::fs::remove_file(e.path()); }
+        }
+        if got > 0 { say(format!("{} cihaz uygulamaları v{} indirildi ({got} dosya)", name(id), rel.tag)); }
+    }
+
+    // 3) sunucu programı
+    let Some(a) = asset() else { say("Bu sistem için hazır sunucu programı yok; sunucu elle güncellenmeli"); return done(errors, false) };
+    let rel = latest("renstek-server").map_err(|e| format!("Sunucu sürümü alınamadı: {}", first_line(&e)))?;
+    if !newer(&rel.tag, VERSION) { say(format!("Sunucu v{VERSION} güncel")); return done(errors, false); }
+    let exe = EXE.clone().ok_or("Sunucu programının yeri bulunamadı")?;
+    let url = |n: &str| rel.assets.iter().find(|(x, _)| x == n).map(|(_, u)| u.clone());
+    let new = exe.with_file_name(if cfg!(windows) { "renstek-server.new.exe" } else { "renstek-server.new" });
+    get_file(&url(a).ok_or("Sunucu dosyası bulunamadı")?, &new).map_err(|e| format!("Sunucu indirilemedi: {}", first_line(&e)))?;
+    let sums = get_text(&url("SHA256SUMS").ok_or("SHA256SUMS bulunamadı")?)?;
+    let want = sums.lines().find_map(|l| { let mut p = l.split_whitespace(); let h = p.next()?; (p.next()?.trim_start_matches('*') == a).then(|| h.to_lowercase()) });
+    let have = hex::encode(sha2::Sha256::digest(std::fs::read(&new).map_err(|e| e.to_string())?));
+    if want.as_deref() != Some(have.as_str()) { let _ = std::fs::remove_file(&new); return Err("Sunucu programı doğrulanamadı (SHA-256)".into()); }
+    #[cfg(unix)]
+    { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?; }
+    let v = run(cmd(&new.to_string_lossy()).arg("--version"), "yeni sunucu").map_err(|e| { let _ = std::fs::remove_file(&new); format!("Yeni sunucu programı çalışmadı: {}", first_line(&e)) })?;
+    // Windows çalışan programın üzerine yazmaya izin vermez ama adını değiştirmeye izin verir
+    let old = old_path(&exe);
+    let _ = std::fs::remove_file(&old);
+    if cfg!(windows) { std::fs::rename(&exe, &old).map_err(|e| format!("Program değiştirilemedi: {e}"))?; }
+    if let Err(e) = std::fs::rename(&new, &exe) {
+        if cfg!(windows) { let _ = std::fs::rename(&old, &exe); }
+        return Err(format!("Program değiştirilemedi: {e}"));
+    }
+    say(format!("Sunucu v{VERSION} → v{}", v.trim()));
+    if errors > 0 { say(format!("{errors} dosya alınamadı; sunucu yeniden başladıktan sonra tekrar deneyin")); }
+    Ok(true)
+}
+fn done(errors: usize, restart: bool) -> Result<bool, String> {
+    if errors > 0 { Err(format!("Güncelleme tamamlandı, {errors} hata var (ayrıntılar yukarıda)")) } else { Ok(restart) }
+}
+fn name(id: &str) -> String { APPS.iter().find(|(i, _)| *i == id).map(|(_, n)| n.to_string()).unwrap_or_else(|| "Renstek Server".into()) }
+fn first_line(e: &str) -> &str { e.lines().next().unwrap_or(e) }
+
+/// Yeni programla yeniden başla. Unix (Linux, macOS, Termux): aynı süreç numarasıyla yeni programa geçer;
+/// systemd, launchd ve başlatma betiği bunu fark etmez. Windows: program kapanır, renstek-start.cmd 3 sn sonra yenisini açar.
+fn restart_self() -> ! {
+    #[cfg(unix)]
+    if let Some(exe) = EXE.as_ref() {
+        use std::os::unix::process::CommandExt;
+        let e = Command::new(exe).args(std::env::args_os().skip(1)).exec();
+        eprintln!("Yeniden başlatılamadı: {e}");
+    }
+    std::process::exit(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn versions() {
+        assert!(newer("2.10.0", "2.9.9") && newer("v1.4.1", "1.4.0") && !newer("1.4.0", "1.4.0") && !newer("1.3.9", "1.4.0"));
+        assert!(asset().is_some());
+    }
+}

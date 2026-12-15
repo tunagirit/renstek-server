@@ -8,6 +8,7 @@
    ===================================================================== */
 mod activity;
 mod home;
+mod update;
 mod util;
 
 use axum::body::{Body, Bytes};
@@ -512,6 +513,16 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
     let path = head.uri.path().to_string();
     let qs = head.uri.query().map(|x| x.to_string());
     if path == "/api/apps" { return json_res(200, &home::apps_json(&st)); }
+    if path == "/api/version" { return json_res(200, &update::version_json(&st)); }
+    if path == "/api/update" {
+        if head.method == Method::POST {
+            if let Some(r) = admin_check(&st, addr.ip(), &head.headers).await { return r; }
+            return if update::start(st.clone()) { json_res(202, &json!({ "ok": true })) } else { json_res(409, &json!({ "error": "Güncelleme zaten sürüyor" })) };
+        }
+        let force = qs.as_deref().map(|q| q.split('&').any(|x| x == "check=1")).unwrap_or(false);
+        let s2 = st.clone();
+        return json_res(200, &tokio::task::spawn_blocking(move || update::status(&s2, force)).await.unwrap_or(Value::Null));
+    }
     if let Some(rest) = path.strip_prefix("/api/") {
         let mut parts = vec!["api".to_string()];
         parts.extend(rest.split('/').filter(|x| !x.is_empty()).map(|x| percent_encoding::percent_decode_str(x).decode_utf8_lossy().to_string()));
@@ -602,6 +613,7 @@ async fn main() {
         apps_dir: abs(std::env::var("APPS_DIR").map(PathBuf::from).unwrap_or_else(|_| exe_dir().join(".."))),
         data_dir: abs(default_data_dir()),
     };
+    update::init();
     let db = open_db(&cfg.data_dir).unwrap_or_else(|e| { eprintln!("Veritabanı açılamadı ({}): {e}", cfg.data_dir.display()); std::process::exit(1) });
     let st: S = Arc::new(AppState { cfg, db: Mutex::new(db), clients: Mutex::new(Clients::default()), fails: Mutex::new(IndexMap::new()) });
 
@@ -611,13 +623,22 @@ async fn main() {
         let c = st.clients.lock().unwrap(); for conn in c.list.values() { let _ = conn.tx.send(Bytes::from_static(b": ping\n\n")); } } }); }
 
     let addr: SocketAddr = format!("{}:{}", st.cfg.host, st.cfg.port).parse().unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], st.cfg.port)));
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap_or_else(|e| { eprintln!("{addr} dinlenemiyor: {e}"); std::process::exit(1) });
+    // güncellemeden sonra yeniden başlarken eski süreç adresi birkaç saniye tutabilir
+    let mut tries = 0;
+    let listener = loop {
+        match tokio::net::TcpListener::bind(addr).await {
+            Ok(l) => break l,
+            Err(e) if tries < 20 => { tries += 1; if tries == 1 { eprintln!("{addr} meşgul, bekleniyor… ({e})"); } tokio::time::sleep(std::time::Duration::from_millis(500)).await; }
+            Err(e) => { eprintln!("{addr} dinlenemiyor: {e}"); std::process::exit(1) }
+        }
+    };
     println!("Renstek Server v{VERSION} çalışıyor ({})", platform());
     println!("  Uygulamalar: {}", st.cfg.apps_dir.display());
     println!("  Veriler:     {}", st.cfg.data_dir.display());
     for ip in lan_addresses() { println!("  Adres:       http://{ip}:{}/", st.cfg.port); }
     backup(&st, false);
     prune_log(&st);
+    update::spawn_checker(st.clone());
 
     let app = axum::Router::new().fallback(handle).with_state(st.clone());
     let stop = { let st = st.clone(); async move {

@@ -49,11 +49,13 @@ table{{width:100%;border-collapse:collapse;font-size:13px}}td{{padding:5px 0;bor
 {app_rows}{setup_bottom}
 <div class="card"><h2>Bu ağdan bağlanmak için</h2>{addr_rows}<div class="m" style="margin:6px 0 0">Telefon ve bilgisayarlar bu sunucuyla aynı ağda (Wi-Fi veya kablo) olmalı. Renstek uygulamalarında (Android, Windows) sunucu adresi olarak bunlardan birini girin.</div></div>
 {dl}
+{upd}
 <a class="app" href="/kayitlar" style="margin-top:16px"><span class="lg">{LOG_ICON}</span><span><b>İşlem kayıtları</b><small>{log_count} kayıt · saklama: {ret_name} · kim, ne zaman, ne sipariş etti</small></span></a>
 <div class="card"><h2>Sunucu</h2>{host_name} · {platform} · Rust<div class="m" style="margin:6px 0 0">Veriler: {data_dir}</div></div>
 <div class="card"><h2>Veriler</h2>{doc_rows}
 <a class="btn" href="/api/backup">Yedeği indir (JSON)</a></div></main>
 <script>new EventSource('/api/events?app=home').addEventListener('clients',e=>{{document.getElementById('cl').textContent=JSON.parse(e.data).count}});</script></body></html>"##,
+        upd = update_card(su.has_pass),
         setup_top = if su.done { String::new() } else { setup_card.clone() },
         setup_bottom = if su.done { setup_card } else { String::new() },
         ver = VERSION, clients = st.clients(), log_count = group(ls.count.max(0) as u64), ret_name = retention_name(ret),
@@ -92,10 +94,44 @@ fn label(n: &str) -> String {
 fn downloads_card(st: &AppState) -> String {
     let files = download_files(st);
     if files.is_empty() {
-        return r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="m" style="margin:0">Telefon (Android) ve bilgisayar (Windows, macOS, Linux) uygulamaları henüz indirilmedi. Sunucuda <code>update.sh</code> çalıştırınca buraya gelir; ya da GitHub'daki Releases sayfasından indirin.</div></div>"#.into();
+        return r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="m" style="margin:0">Telefon (Android) ve bilgisayar (Windows, macOS, Linux) uygulamaları henüz indirilmedi. Aşağıdaki <b>Güncelleme</b> kartından <b>Şimdi güncelle</b>'ye basınca buraya gelir; ya da GitHub'daki Releases sayfasından indirin.</div></div>"#.into();
     }
     format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir; macOS ilk açılışta uygulamaya sağ tıklayıp <b>Aç</b> demek gerekir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
         files.iter().map(|(n, sz)| format!(r#"<a href="/indir/{}">⬇ {} <small>{:.0} MB</small></a>"#, esc(n), label(n), *sz as f64 / 1048576.0)).collect::<String>())
+}
+/* ---------- güncelleme kartı: sunucu, web uygulamaları ve cihaz kurulumları tek düğmeyle ---------- */
+fn update_card(has_pass: bool) -> String {
+    format!(r##"<div class="card" id="up"><h2>Güncelleme</h2><div id="upt" class="m" style="margin:0">Denetleniyor…</div><div id="upl" class="m" style="margin:6px 0 0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="upb" class="ub" hidden>Şimdi güncelle</button><button id="upc" class="ub o">Güncellemeleri denetle</button></div>
+<div class="m" style="margin:8px 0 0">Sunucu programı, PMS · PMSM · POS · POSM ve cihaz uygulamaları GitHub'dan indirilir; veriler korunur. Güncellemeden sonra açık ekranlarda <b>Yenile</b>, masaüstü ve Android uygulamalarında <b>Güncelle</b> bildirimi çıkar.</div></div>
+<style>.ub{{border:0;border-radius:8px;background:#F26B1F;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;padding:9px 14px;cursor:pointer}}.ub.o{{background:none;color:#e05a0c;border:1px solid #F26B1F}}.ub:disabled{{opacity:.5;cursor:default}}.nv{{color:#e05a0c;font-weight:600}}</style>
+<script>(()=>{{const PASS={has_pass},$=i=>document.getElementById(i),T=$('upt'),L=$('upl'),B=$('upb'),C=$('upc');
+const e=s=>String(s??'').replace(/[&<>"]/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}})[c]);
+let start=null,timer=null;
+function show(d){{
+  const c=d.check, run=d.running;
+  L.textContent=(d.log||[]).join('\n');
+  if(run){{T.innerHTML='Güncelleniyor…';B.hidden=true;C.disabled=true;return}}
+  C.disabled=false;
+  if(d.result){{T.innerHTML=d.result.ok?'✓ '+e(d.result.msg):'<span class="nv">'+e(d.result.msg)+'</span>'}}
+  else if(!c){{T.textContent='v'+d.current}}
+  else if(c.error){{T.innerHTML='v'+e(d.current)+' · <span class="nv">'+e(c.error)+'</span>'}}
+  else{{const n=[];if(c.server.update)n.push('Sunucu v'+e(c.server.latest));(c.apps||[]).forEach(a=>{{if(a.update)n.push(e(a.name.replace('Renstek ',''))+' v'+e(a.latest))}});
+    T.innerHTML=n.length?'<span class="nv">Yeni sürüm var:</span> '+n.join(' · '):'✓ Her şey güncel · sunucu v'+e(d.current)+' · son denetim '+new Date(c.time).toLocaleTimeString('tr-TR',{{hour:'2-digit',minute:'2-digit'}});
+    B.hidden=!n.length}}
+}}
+const load=q=>fetch('/api/update'+(q||''),{{cache:'no-store'}}).then(r=>r.json()).then(show).catch(()=>{{T.textContent='Durum alınamadı'}});
+function poll(){{clearTimeout(timer);timer=setTimeout(()=>fetch('/api/update',{{cache:'no-store'}}).then(r=>r.json()).then(d=>{{
+  show(d);
+  if(d.running&&d.result&&d.result.ok){{T.innerHTML='Sunucu yeniden başlatılıyor…';waitRestart();return}}
+  if(d.running)poll()}}).catch(poll),1200)}}
+function waitRestart(){{setTimeout(()=>fetch('/api/health',{{cache:'no-store'}}).then(r=>r.json()).then(h=>{{if(h.version!==start)location.reload();else waitRestart()}}).catch(waitRestart),1500)}}
+C.onclick=()=>{{T.textContent='GitHub denetleniyor…';C.disabled=true;load('?check=1')}};
+B.onclick=()=>{{let h={{}};if(PASS){{const p=prompt('Yönetici şifresi');if(p===null)return;h['X-Renstek-Admin']=encodeURIComponent(p)}}
+  B.disabled=true;fetch('/api/health').then(r=>r.json()).then(x=>{{start=x.version}}).catch(()=>{{}}).then(()=>fetch('/api/update',{{method:'POST',headers:h}})).then(r=>r.json().then(j=>{{
+    B.disabled=false;if(!r.ok){{T.innerHTML='<span class="nv">'+e(j.error||'Başlatılamadı')+'</span>';return}}T.textContent='Güncelleniyor…';B.hidden=true;poll()}}))}};
+load().then(()=>fetch('/api/update',{{cache:'no-store'}}).then(r=>r.json()).then(d=>{{if(d.running){{start=d.current;poll()}}}}).catch(()=>{{}}));
+}})()</script>"##)
 }
 const URL_SET: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS.add(b' ').add(b'"').add(b'#').add(b'%').add(b'?').add(b'/').add(b'\\');
 /// Uygulamaların güncelleme denetimi için: indirilebilir sürümler

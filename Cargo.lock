@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "renstek-server"
-version = "2.3.0"
+version = "2.4.0"
 dependencies = [
  "axum",
  "chrono",
@@ -677,6 +677,7 @@ dependencies = [
  "scrypt",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-stream",
  "tokio-util",
