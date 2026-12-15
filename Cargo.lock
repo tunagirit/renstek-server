@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "renstek-server"
-version = "2.4.0"
+version = "1.0.9"
 dependencies = [
  "axum",
  "chrono",

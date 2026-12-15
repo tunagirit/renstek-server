@@ -14,7 +14,7 @@ UNIT=/etc/systemd/system/renstek.service
 if [ "$(uname -s)" = Darwin ] && [ -f "$HOME/Library/LaunchAgents/com.renstek.server.plist" ]; then
   launchctl kickstart -k "gui/$(id -u)/com.renstek.server"
 elif [ -f "$UNIT" ]; then
-  # Node.js sürümünden (v1.x) geçiş: servis artık tek dosyalık sunucu programını çalıştırır
+  # Node.js sürümünden (v1.0.4 ve öncesi) geçiş: servis artık tek dosyalık sunucu programını çalıştırır
   if grep -q 'server\.js' "$UNIT"; then
     $SUDO sed -i "s#^ExecStart=.*#ExecStart=$DIR/renstek-server/renstek-server#" "$UNIT"
     $SUDO systemctl daemon-reload

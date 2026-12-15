@@ -56,7 +56,7 @@ fn local_version(dir: &Path) -> Option<String> {
     v
 }
 /// /api/version — açık sayfalar sunucudaki sürümle kendi sürümünü karşılaştırıp "Yenile" önerir
-/// {"server":"2.4.0","apps":{"pms":"1.4.1","pmsm":"1.0.1",…}}
+/// {"server":"1.0.9","apps":{"pms":"1.0.9","pmsm":"1.0.1",…}}
 pub fn version_json(st: &AppState) -> Value {
     let apps: serde_json::Map<String, Value> = APPS.iter().filter_map(|(id, _)| {
         let v = local_version(&st.cfg.apps_dir.join(id))?;

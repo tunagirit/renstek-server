@@ -1,6 +1,8 @@
 # Değişiklik Günlüğü
 
-## [2.4.0] – 2026-12-15
+## [1.0.9] – 2026-12-15
+
+> Sürüm numaraları baştan sıralı hale getirildi (1.0.0 → 1.0.9 → 1.1.0 …). Bu sürüm önce v2.4.0 olarak yayımlanmıştı.
 
 ### Eklenenler
 - **Uygulamanın içinden güncelleme:** ana sayfadaki **Güncelleme** kartından tek düğmeyle sunucu programı, PMS · PMSM · POS · POSM ve cihaz uygulamalarının kurulum dosyaları GitHub'daki son sürüme getirilir. Windows, Linux, macOS ve Android/Termux'ta çalışır; sunucu programı SHA-256 ile doğrulanır, kendini değiştirip yeniden başlar. Veriler korunur
@@ -11,25 +13,25 @@
 ### Değişenler
 - Yeniden başlarken adres meşgulse sunucu 10 saniyeye kadar bekler
 
-## [2.3.0] – 2026-12-15
+## [1.0.8] – 2026-12-15
 
 ### Eklenenler
 - **Renstek PMSM:** otel personeli uygulaması sunucudan `/renstek-pmsm/` adresinde açılır; kurulum ve güncelleme betikleri onu da indirir, Android uygulaması ana sayfadaki **Cihaz uygulamaları**'na gelir
 - **Kurulum → Otel personeli:** oda görevlisi, kat şefi, teknik servis, resepsiyon ve müdürler ad, görev ve 4 haneli PIN ile eklenir; PMSM'ye kendi PIN'leriyle girerler, PMS'teki personel listesi buradan gelir
 
-## [2.2.0] – 2026-12-15
+## [1.0.7] – 2026-12-15
 
 ### Eklenenler
 - **macOS'a kurulum:** aynı kurulum komutu Mac'te de çalışır; sunucu arka plan servisi (launchd) olarak kurulur. Intel Mac için de hazır program derlenir
 - **Android'e kurulum (Termux):** eski bir telefon ya da tablet sunucu olabilir; telefon uyusa da çalışır, Termux:Boot ile açılışta başlar
 - Cihaz uygulamaları listesine macOS (.dmg) ve Linux (.AppImage, .deb) kurulumları eklendi; masaüstü uygulamaları bunlarla da kendini günceller
 
-## [2.1.0] – 2026-12-15
+## [1.0.6] – 2026-12-15
 
 ### Eklenenler
 - `GET /api/apps`: sunucudaki indirilebilir uygulama sürümlerini listeler. Android ve Windows uygulamaları açılışta buna bakar, yeni sürüm varsa "Yeni sürüm bulundu" der ve kendi içinden günceller
 
-## [2.0.0] – 2026-12-15
+## [1.0.5] – 2026-12-15
 
 ### Değişenler
 - **Sunucu Rust ile yeniden yazıldı:** artık tek bir program dosyasıdır (≈ 4 MB). Node.js kurmak gerekmez; bellek kullanımı yaklaşık 6–10 MB'a indi. API, veritabanı, işlem kayıtları, kurulum sayfası ve yönetici şifresi aynen korunur; v1'den güncellemede veriler olduğu gibi kullanılır
@@ -41,12 +43,12 @@
 - **Cihaz uygulamaları:** ana sayfada Android (garson telefonu) ve Windows (kasa, resepsiyon) uygulamalarının indirme bağlantıları; kurulum ve güncelleme betikleri bunları sunucuya indirir, cihazlar internete çıkmadan kurar
 - İşlem kayıtlarında porsiyon değişiklikleri ("1,5 porsiyon") görünür
 
-## [1.1.1] – 2026-12-15
+## [1.0.4] – 2026-12-15
 
 ### Değişenler
 - Etkinlik günlüğündeki ödeme kayıtlarında, kişi kişi alınan ödemelerde kişinin adı, eşit bölünen ödemelerde "Eşit pay" yazar
 
-## [1.1.0] – 2026-12-15
+## [1.0.3] – 2026-12-15
 
 ### Eklenenler
 - **Kurulum modu:** sunucu ilk kurulduğunda ana sayfada **Kurulum modu** kartı çıkar. `http://<sunucu>:3000/kurulum` adresindeki adım adım sihirbazla işletme tasarlanır; kaydedilince sunucuya bağlı tüm PMS, POS ve garson telefonları birkaç saniye içinde bu kuruluma geçer
