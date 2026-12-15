@@ -351,15 +351,42 @@ P.devices = () => {
   <div class="row" style="margin-top:10px"><button class="btn sm" data-a="prAdd">＋ Yazıcı ekle</button></div></div>
 
   <div class="card"><h2>Ödeme (kredi kartı) cihazları</h2><p class="lead">Hesabı kart cihazına gönderin: tutar cihaza gider, ödeme onaylanınca adisyon kasada <b>Ödendi</b> görünür ve kasadan kapatılır.</p>
-  <p class="hint" style="margin-top:-6px"><b>Klasik POS:</b> bankanın tuşlu cihazı. Kasada tutar ekranda büyük gösterilir, kasiyer cihaza girer ve sonucu (Onaylandı / Reddedildi) işaretler.<br><b>Android POS:</b> üzerine Renstek POSM kurulan akıllı cihaz. POSM ayarlarında “Bu cihaz ödeme cihazıdır” seçilir; gelen tutarı ekranında gösterir, ödeme alınınca kendiliğinden kasaya bildirir.</p>
+  <p class="hint" style="margin-top:-6px"><b>Klasik POS:</b> bankanın tuşlu cihazı. Kasada tutar ekranda büyük gösterilir, kasiyer cihaza girer ve sonucu (Onaylandı / Reddedildi) işaretler.<br><b>Android POS:</b> üzerine Renstek POSM kurulan akıllı cihaz. POSM ayarlarında “Bu cihaz ödeme cihazıdır” seçilir; gelen tutarı ekranında gösterir, ödeme alınınca kendiliğinden kasaya bildirir.<br><b>Ingenico yazarkasa POS</b> (Move/5000F, iWE280 vb.): sunucuya ağdan (GMP3) bağlanır. Adisyondaki ürünler mali fişe yazılır, tutar cihaza kendiliğinden gider, ödeme onaylanınca mali fiş cihazdan çıkar ve adisyon <b>Ödendi</b> olur.</p>
   ${C.terminals.length ? `<table class="t"><tr><th>Cihaz adı</th><th style="width:210px">Tür</th>${C.outlets.length > 1 ? '<th style="width:190px">Satış noktası</th>' : ''}<th style="width:40px"></th></tr>
   ${C.terminals.map((t, i) => `<tr><td><input data-in="tmN" data-x="${i}" value="${esc(t.n)}" placeholder="ör. Kasa POS" maxlength="40"></td>
-    <td><select data-in="tmK" data-x="${i}"><option value="classic" ${t.kind !== 'android' ? 'selected' : ''}>Klasik POS (tuşlu)</option><option value="android" ${t.kind === 'android' ? 'selected' : ''}>Android POS (POSM ile)</option></select></td>
+    <td><select data-in="tmK" data-x="${i}"><option value="classic" ${t.kind !== 'android' ? 'selected' : ''}>Klasik POS (tuşlu)</option><option value="android" ${t.kind === 'android' ? 'selected' : ''}>Android POS (POSM ile)</option><option value="ingenico" ${t.kind === 'ingenico' ? 'selected' : ''}>Ingenico yazarkasa POS</option></select></td>
     ${C.outlets.length > 1 ? `<td><select data-in="tmO" data-x="${i}">${outletOpts(t.outlet)}</select></td>` : ''}
-    <td><button class="ib" data-a="tmDel" data-x="${i}" title="Sil">✕</button></td></tr>`).join('')}</table>` : '<p class="hint">Henüz ödeme cihazı yok. Eklemezseniz kartla ödeme eskisi gibi elle kaydedilir.</p>'}
+    <td><button class="ib" data-a="tmDel" data-x="${i}" title="Sil">✕</button></td></tr>${t.kind === 'ingenico' ? gmpRow(t, i) : ''}`).join('')}</table>${C.terminals.some(t => t.kind === 'ingenico') ? gmpDll() : ''}` : '<p class="hint">Henüz ödeme cihazı yok. Eklemezseniz kartla ödeme eskisi gibi elle kaydedilir.</p>'}
   <div class="row" style="margin-top:10px"><button class="btn sm" data-a="tmAdd">＋ Ödeme cihazı ekle</button></div>
   <div class="foot"><button class="btn" data-a="prev">← Geri</button><button class="btn pri" data-a="next">Devam →</button></div></div>`;
 };
+/* Ingenico (GMP3) */
+function gmpRow(t, i) {
+  const r = (UI.gt || {})[t.id], com = t.conn === 'com', span = C.outlets.length > 1 ? 4 : 3;
+  return `<tr><td colspan="${span}" style="padding-top:0"><div class="dev" style="margin:0">
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <label class="f" style="width:170px">Bağlantı<select data-in="tmC" data-x="${i}"><option value="tcp" ${!com ? 'selected' : ''}>Ağ (IP adresi)</option><option value="com" ${com ? 'selected' : ''}>USB / seri port (COM)</option></select></label>
+      ${com ? `<label class="f" style="width:110px">Port<input data-in="tmCom" data-x="${i}" value="${esc(t.com || 'COM1')}" placeholder="COM3"></label>`
+        : `<label class="f" style="width:170px">Cihazın IP adresi<input data-in="tmIp" data-x="${i}" value="${esc(t.ip || '')}" placeholder="192.168.1.60" inputmode="decimal" class="${t.ip && !ipOk(t.ip) ? 'bad' : ''}"></label><label class="f" style="width:84px">Port<input data-in="tmPort" data-x="${i}" value="${t.port || 7500}" inputmode="numeric"></label>`}
+      <span style="flex:1"></span><button class="btn sm" data-a="gmpTest" data-x="${i}">Bağlantıyı dene</button><button class="btn sm" data-a="gmpPair" data-x="${i}">Eşleştir</button></div>
+    ${r ? `<div class="hint" style="margin-top:8px;color:${r.ok ? 'var(--ok,#1a7f37)' : 'var(--bad,#c62828)'}">${esc(r.text)}</div>` : ''}
+    ${r && r.depts ? `<div class="hint" style="margin-top:4px">Cihazdaki departmanlar: ${r.depts.map(d => esc(`${d.i + 1}. ${d.name || 'Departman'} (%${d.rate / 100})`)).join(' · ') || 'yok'}</div>` : ''}
+  </div></td></tr>`;
+}
+function gmpDll() {
+  if (!UI.gs) { UI.gs = { busy: true }; fetch('/api/gmp/status', { cache: 'no-store' }).then(r => r.json()).then(j => { UI.gs = j; if (UI.step === 'devices') render(); }).catch(() => { UI.gs = { err: true }; }); }
+  const g = UI.gs, d = g.dll;
+  return `<div class="dev" style="margin-top:12px"><b>Ingenico bağlantı dosyası (GMPSmartDLL.dll)</b>
+    <p class="hint" style="margin:6px 0">Cihazla konuşan bu dosya Ingenico / Worldline'ındır ve lisans gereği Renstek ile gelmez. Ingenico bayinizden ya da yazılım destek ekibinden alıp buraya bir kez yükleyin. ${g.busy ? '' : g.supported === false ? '<br><b style="color:var(--bad,#c62828)">Dikkat: Renstek Server şu an Windows dışında bir bilgisayarda çalışıyor. Ingenico bağlantısı yalnızca Windows bilgisayarda kurulu sunucuyla çalışır.</b>' : ''}</p>
+    <div class="row" style="gap:10px;align-items:center">${g.busy ? '<span class="hint">Bakılıyor…</span>' : d ? `<span class="hint">✓ Yüklü · ${d.bits} bit · ${Math.round(d.size / 1024)} KB</span>` : '<span class="hint">Henüz yüklenmedi</span>'}
+      <span style="flex:1"></span><button class="btn sm" data-a="gmpDll">${d ? 'Yeni dosya yükle' : 'GMPSmartDLL.dll yükle'}</button></div></div>`;
+}
+async function gmpCall(op, t, timeout) {
+  const r = await fetch('/api/gmp/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr() }, body: JSON.stringify({ tid: t.id, term: { ...t } }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'İşlem yapılamadı');
+  return j;
+}
 const ipOk = v => /^[a-z0-9.-]+$/i.test(v.trim()) && v.trim().length > 2;
 
 const HROLES = ['Oda görevlisi', 'Kat şefi', 'Teknik servis', 'Resepsiyon', 'Müdür'];
@@ -403,7 +430,7 @@ function issues() {
     C.printers.forEach(p => { const n = p.n.trim(); if (!n) add('devices', 'Adı boş bir yazıcı var'); else if (pn.has(n.toLocaleLowerCase('tr'))) add('devices', 'Aynı adlı iki yazıcı var: ' + n); pn.add(n.toLocaleLowerCase('tr'));
       if (p.kind === 'net' && !ipOk(p.ip || '')) add('devices', `${n || 'Yazıcı'}: IP adresini girin`); if (p.kind === 'os' && !p.os) add('devices', `${n || 'Yazıcı'}: bilgisayardaki yazıcıyı seçin`);
       if (!(p.roles || []).length) add('devices', `${n || 'Yazıcı'}: hesap fişi ya da mutfak fişinden en az birini seçin`); });
-    C.terminals.forEach(t => { if (!t.n.trim()) add('devices', 'Adı boş bir ödeme cihazı var'); });
+    C.terminals.forEach(t => { if (!t.n.trim()) add('devices', 'Adı boş bir ödeme cihazı var'); if (t.kind === 'ingenico' && t.conn !== 'com' && !ipOk(t.ip || '')) add('devices', `${t.n || 'Ingenico'}: cihazın IP adresi eksik`); });
   }
   if (LIC && !LIC.licensed && LIC.limits) {   // demo sürüm sınırları (sunucu da denetler)
     const L = LIC.limits, why = ' · ' + (LIC.contact || 'Tam sürüm için Renstek ile iletişime geçin.');
@@ -540,6 +567,33 @@ const A = {
   },
   tmAdd: () => { C.terminals.push({ id: uid('t'), n: C.terminals.length ? '' : 'Kasa POS', kind: 'classic', outlet: '' }); changed(); render(); setTimeout(() => { const el = document.querySelectorAll('[data-in="tmN"]'); el[el.length - 1]?.focus(); }); },
   tmDel: t => { C.terminals.splice(+t.dataset.x, 1); changed(); render(); },
+  gmpTest: async b => {
+    const t = C.terminals[+b.dataset.x]; UI.gt = UI.gt || {};
+    if (t.conn !== 'com' && !ipOk(t.ip || '')) return alert('Önce cihazın IP adresini yazın. (Cihazda: Ayarlar → Ağ / Ethernet ya da Wi‑Fi bilgisi)');
+    b.disabled = true; b.textContent = 'Deneniyor…';
+    try {
+      const j = await gmpCall('test', t);
+      UI.gt[t.id] = j.ok ? { ok: true, text: j.paired ? '✓ Cihaz cevap verdi ve eşleşmiş. Kullanıma hazır.' : 'Cihaz cevap verdi ama henüz eşleştirilmemiş. “Eşleştir”e basın.', depts: j.depts } : { ok: false, text: (j.error || 'Bağlanılamadı') + (j.conn ? ` (${j.conn})` : '') };
+    } catch (e) { UI.gt[t.id] = { ok: false, text: e.message }; }
+    render();
+  },
+  gmpPair: async b => {
+    const t = C.terminals[+b.dataset.x]; UI.gt = UI.gt || {};
+    if (!confirm('Eşleştirme başlatılsın mı?\n\nYazarkasa ekranında eşleştirme onayı istenebilir; cihazın başında olun.')) return;
+    b.disabled = true; b.textContent = 'Eşleştiriliyor…';
+    try { const j = await gmpCall('pair', t); UI.gt[t.id] = j.ok ? { ok: true, text: '✓ Eşleştirme tamam' + (j.device && j.device.serial ? ` · ${j.device.model || ''} ${j.device.serial}` : '') + '. Şimdi “Bağlantıyı dene” ile kontrol edin.' } : { ok: false, text: j.error || 'Eşleştirilemedi' }; }
+    catch (e) { UI.gt[t.id] = { ok: false, text: e.message }; }
+    render();
+  },
+  gmpDll: () => {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = '.dll';
+    f.onchange = async () => {
+      const file = f.files[0]; if (!file) return;
+      try { const r = await fetch('/api/gmp/dll', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', ...hdr() }, body: file }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Yüklenemedi'); toast(`GMPSmartDLL.dll yüklendi (${j.bits} bit)`); UI.gs = null; render(); }
+      catch (e) { alert(e.message); }
+    };
+    f.click();
+  },
   discard: () => { if (!confirm('Kaydedilmemiş değişiklikler silinsin mi?')) return; localStorage.removeItem(DRAFT); load(); },
   save: () => save()
 };
@@ -563,7 +617,9 @@ const IN = {
   prOs: (v, t) => { C.printers[+t.dataset.x].os = v; t.classList.toggle('bad', !v); }, prW: (v, t) => { C.printers[+t.dataset.x].w = +v; },
   prO: (v, t) => { C.printers[+t.dataset.x].outlet = v; },
   prR: (v, t) => { const p = C.printers[+t.dataset.x], k = t.dataset.k; p.roles = (p.roles || []).filter(x => x !== k); if (t.checked) p.roles.push(k); },
-  tmN: (v, t) => { C.terminals[+t.dataset.x].n = v; }, tmK: (v, t) => { C.terminals[+t.dataset.x].kind = v; }, tmO: (v, t) => { C.terminals[+t.dataset.x].outlet = v; },
+  tmN: (v, t) => { C.terminals[+t.dataset.x].n = v; }, tmK: (v, t) => { const x = C.terminals[+t.dataset.x]; x.kind = v; if (v === 'ingenico' && !x.conn) Object.assign(x, { conn: 'tcp', ip: '', port: 7500 }); return true; },
+  tmC: (v, t) => { C.terminals[+t.dataset.x].conn = v; return true; }, tmIp: (v, t) => { C.terminals[+t.dataset.x].ip = v.trim(); }, tmCom: (v, t) => { C.terminals[+t.dataset.x].com = v.trim().toUpperCase(); },
+  tmPort: (v, t) => { C.terminals[+t.dataset.x].port = parseInt(v, 10) || 7500; }, tmO: (v, t) => { C.terminals[+t.dataset.x].outlet = v; },
   p1: v => { UI.p1 = v; return 'soft'; }, p2: v => { UI.p2 = v; return 'soft'; },
   wipe: (v, t) => { UI.wipe = t.checked; return true; }, menu: (v, t) => { C.menu = t.checked ? 'sample' : 'empty'; }
 };

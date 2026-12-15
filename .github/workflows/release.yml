@@ -86,6 +86,17 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cross
+      - if: contains(matrix.target, 'windows')
+        name: Ingenico köprüleri (32 ve 64 bit)
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          rustup target add i686-pc-windows-msvc
+          cd gmp
+          for t in i686-pc-windows-msvc x86_64-pc-windows-msvc; do cargo build --release --locked --target $t; done
+          echo "RENSTEK_GMP_X86=$(cygpath -w "$PWD/target/i686-pc-windows-msvc/release/renstek-gmp.exe")" >> "$GITHUB_ENV"
+          echo "RENSTEK_GMP_X64=$(cygpath -w "$PWD/target/x86_64-pc-windows-msvc/release/renstek-gmp.exe")" >> "$GITHUB_ENV"
       - name: Derle
         shell: bash
         env:

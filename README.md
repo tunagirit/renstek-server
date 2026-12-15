@@ -174,6 +174,19 @@ Kurulumun **Yazıcı ve POS** adımında tanımlanır.
 - Kartla ödenen masa kasada yeşil **Ödendi** görünür; kasiyer **Hesabı kapat** ile kapatır.
 - Not: banka POS'unun fişi ödeme belgesidir; yasal mali fiş (yazarkasa / ÖKC) bunlardan ayrıdır.
 
+## Ingenico yazarkasa POS (Move/5000F vb.)
+
+Ingenico'nun yazarkasa POS cihazları (Move/5000F, iWE280, IDE280 gibi GMP3 destekli modeller) sunucuya bağlanabilir. Kasada ya da garson telefonunda **Kartla öde → Ingenico cihazı** seçilince adisyondaki ürünler mali fişe yazılır, tutar cihaza kendiliğinden gider; misafir kartını okutunca mali fiş cihazdan çıkar ve masa **Ödendi** olur.
+
+**Gerekenler**
+1. Renstek Server **Windows** bir bilgisayarda çalışmalı (Ingenico'nun bağlantı dosyası yalnızca Windows'ta çalışır).
+2. **GMPSmartDLL.dll** dosyası. Bu dosya Ingenico / Worldline'ındır, lisans gereği Renstek ile gelmez. Ingenico bayinizden ya da yazarkasayı satan firmadan isteyin. 32 ve 64 bit sürümü de çalışır.
+3. Cihazda **GMP3 / harici cihaz (ECR) bağlantısı** açık olmalı ve cihaz aynı ağda olmalı (IP adresi cihazın ağ ayarlarında yazar; port genelde 7500). Bu ayarı servisiniz yapar.
+
+**Kurulum:** Kurulum → Yazıcı ve POS → **Ödeme cihazı ekle** → tür **Ingenico yazarkasa POS** → IP adresi → **GMPSmartDLL.dll yükle** → **Eşleştir** (cihazda onay istenebilir) → **Bağlantıyı dene**. Deneme sonucunda cihazdaki departmanlar ve KDV oranları görünür; POS'taki ürün kategorilerinin KDV oranları cihazdaki departmanlardan biriyle aynı olmalıdır.
+
+**Güvenlik:** bir ödeme isteği cihaza yalnızca bir kez gider ve kendiliğinden tekrarlanmaz. Cihaz cevap vermezse kasada "Ödeme sonucu bilinmiyor" görünür; kasiyer cihaz ekranına bakıp **Ödeme alındı** ya da **Alınmadı** der. Cihazda önceki satıştan kalan ödemesiz açık fiş iptal edilir; ödemesi alınmış açık fiş tamamlanır. İlk kullanımda küçük bir tutarla deneyin.
+
 ## İşlem kayıtları
 Sunucu, uygulamalarda yapılan her işlemi kim, ne zaman, nerede bilgisiyle kaydeder. Ana sayfadaki **İşlem kayıtları** kartından ya da `http://<sunucu>:3000/kayitlar` adresinden açılır.
 
@@ -298,6 +311,11 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | DELETE | `/api/log` | Tüm işlem kayıtlarını sil |
 | POST | `/api/print` | `{ printer, lines, cut, drawer }` — fişi kurulumdaki yazıcıya basar (`cfg` ile kaydedilmemiş yazıcı denenir) |
 | GET | `/api/printers` | Sunucu bilgisayarında kurulu yazıcılar |
+| GET | `/api/gmp/status` | Ingenico bağlantısı: Windows mu, GMPSmartDLL.dll yüklü mü (bit, boyut) |
+| POST | `/api/gmp/dll` | GMPSmartDLL.dll yükler (yönetici) |
+| POST | `/api/gmp/test` · `/api/gmp/pair` | `{ tid }` — cihazı dener (departmanlar) · eşleştirir (yönetici) |
+| POST | `/api/gmp/sale` | `{ id, tid, lines:[{name, unit, qty, vat, disc}], total, card, cash }` — mali fiş ve kartla ödeme (tutarlar kuruş) |
+| GET | `/api/gmp/result/<id>` | Ödeme isteğinin sonucu (`pending`, `ok`, `unknown`, `error`) |
 
 ## Yol haritası
 - Kullanıcı girişi ve roller (resepsiyon, garson, kasiyer, yönetici)

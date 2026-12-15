@@ -5,3 +5,4 @@ node_modules/
 /target/
 /renstek-server
 /renstek-server.exe
+/gmp/target/

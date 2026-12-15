@@ -9,6 +9,7 @@
 mod activity;
 mod home;
 mod license;
+mod gmp;
 mod print;
 mod update;
 mod util;
@@ -569,6 +570,7 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
             Err(e) => json_res(502, &json!({ "error": e })),
         };
     }
+    if let Some(rest) = path.strip_prefix("/api/gmp/") { return gmp_api(&st, addr.ip(), &head.method, &head.headers, rest, body).await; }
     if path == "/api/version" { return json_res(200, &update::version_json(&st)); }
     if path == "/api/update" {
         if head.method == Method::POST {
@@ -600,6 +602,44 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
     if let Some(r) = home::download(&st, &path).await { return r; }
     if let Some(r) = serve_static(&st, &path, qs.as_deref()).await { return r; }
     text(404, "Bulunamadı")
+}
+
+/* ---------- Ingenico yazarkasa POS ---------- */
+async fn gmp_api(st: &S, ip: IpAddr, method: &Method, headers: &HeaderMap, rest: &str, body: Body) -> Response {
+    let data = st.cfg.data_dir.clone();
+    if *method == Method::GET {
+        if rest == "status" { return json_res(200, &gmp::status(&data)); }
+        if let Some(id) = rest.strip_prefix("result/") { return json_res(200, &gmp::result(&data, id)); }
+        return json_res(404, &json!({ "error": "Bulunamadı" }));
+    }
+    if *method != Method::POST { return json_res(405, &json!({ "error": "Yöntem desteklenmiyor" })); }
+    let Ok(b) = axum::body::to_bytes(body, MAX_BODY).await else { return json_res(413, &json!({ "error": "Veri çok büyük" })) };
+    if rest == "dll" {
+        if let Some(r) = admin_check(st, ip, headers).await { return r; }
+        return match gmp::upload_dll(&data, &b) { Ok(v) => json_res(200, &v), Err(e) => json_res(400, &json!({ "error": e })) };
+    }
+    let v: Value = serde_json::from_slice(&b).unwrap_or(Value::Null);
+    let tid = s(&v, "tid");
+    // kurulum sayfası kaydedilmemiş ayarla deneyebilir (yönetici); kasa yalnız kayıtlı cihazı kullanır
+    let term = if v.get("term").map(|t| t.is_object()).unwrap_or(false) {
+        if let Some(r) = admin_check(st, ip, headers).await { return r; }
+        Some(v["term"].clone())
+    } else {
+        let setup: Option<Value> = get_doc(&st.db(), SETUP_KEY).and_then(|d| serde_json::from_str(&d.data).ok());
+        gmp::terminal(setup.as_ref(), &tid)
+    };
+    let Some(term) = term else { return json_res(404, &json!({ "error": "Ingenico cihazı kurulumda bulunamadı" })) };
+    let tid = term.get("id").and_then(|x| x.as_str()).unwrap_or(&tid).to_string();
+    let r = match rest {
+        "test" => tokio::task::spawn_blocking(move || gmp::test(&data, &tid, &term)).await,
+        "pair" => {
+            if let Some(r) = admin_check(st, ip, headers).await { return r; }
+            tokio::task::spawn_blocking(move || gmp::pair(&data, &tid, &term)).await
+        }
+        "sale" => tokio::task::spawn_blocking(move || gmp::sale(&data, &term, &v)).await,
+        _ => return json_res(404, &json!({ "error": "Bulunamadı" })),
+    };
+    json_res(200, &r.unwrap_or_else(|_| json!({ "ok": false, "unknown": true, "error": "İşlem yarıda kaldı" })))
 }
 
 /* ---------- komut satırı ---------- */

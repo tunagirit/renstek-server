@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## [1.1.2] – 2026-12-15
+
+### Eklenenler
+- **Ingenico yazarkasa POS bağlantısı (GMP3):** Move/5000F, iWE280, IDE280 gibi Ingenico yazarkasa POS cihazları sunucuya ağdan (ya da USB / seri port) bağlanır
+  - Kurulum → Yazıcı ve POS: ödeme cihazı türü **Ingenico yazarkasa POS**; cihazın IP adresi ve portu (7500), **Bağlantıyı dene** ve **Eşleştir** düğmeleri, cihazdaki departman ve KDV oranları
+  - Cihazla konuşan **GMPSmartDLL.dll** dosyası Ingenico / Worldline'ındır ve programla gelmez: işletme kendi dosyasını kurulum sayfasından bir kez yükler (32 ve 64 bit desteklenir)
+  - Kasadan ya da garson telefonundan gönderilen adisyon mali fişe yazılır (ürünler, indirim, servis ücreti; KDV oranına göre departman), tutar cihaza kendiliğinden gider, ödeme onaylanınca mali fiş cihazdan çıkar
+  - Güvenlik: bir ödeme isteği cihaza yalnızca bir kez gider, kendiliğinden tekrarlanmaz. Cihaz cevap vermezse sonuç "bilinmiyor" olarak bildirilir ve kasiyer cihaz ekranına bakarak işaretler. Önceki satıştan kalan ödemesiz açık fiş iptal edilir
+  - Yalnızca Windows'ta çalışan sunucuda kullanılabilir
+- `GET /api/gmp/status`, `POST /api/gmp/dll`, `POST /api/gmp/test`, `POST /api/gmp/pair`, `POST /api/gmp/sale`, `GET /api/gmp/result/<id>`
+
 ## [1.1.1] – 2026-12-15
 
 ### Eklenenler
