@@ -33,38 +33,9 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 try {
   # ---------- çalışan sunucuyu durdur (güncelleme için) ----------
   Stop-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
-  Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cmd.exe'" |
-    Where-Object { $_.CommandLine -and ($_.CommandLine -like "*$Dir\renstek-server\server.js*" -or $_.CommandLine -like "*$Dir\renstek-start.cmd*") } |
+  Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cmd.exe' OR Name='renstek-server.exe'" |
+    Where-Object { $_.CommandLine -and ($_.CommandLine -like "*$Dir\renstek-server\*" -or $_.CommandLine -like "*$Dir\renstek-start.cmd*") } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-
-  # ---------- Node.js 22.13+ ----------
-  Say 'Node.js kontrol ediliyor'
-  function Test-Node($exe) {
-    try { $v = (& $exe -p 'process.versions.node' 2>$null); $p = "$v".Trim().Split('.'); return ([int]$p[0] -gt 22) -or ([int]$p[0] -eq 22 -and [int]$p[1] -ge 13) } catch { return $false }
-  }
-  $node = $null
-  $own = Join-Path $Dir 'node\node.exe'
-  $sys = Get-Command node.exe -ErrorAction SilentlyContinue
-  if ($sys -and (Test-Node $sys.Source)) { $node = $sys.Source }
-  elseif ((Test-Path $own) -and (Test-Node $own)) { $node = $own }
-  else {
-    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
-    Say "Node.js 22 indiriliyor (nodejs.org, win-$arch)"
-    $base = 'https://nodejs.org/dist/latest-v22.x'
-    $sums = Get-Text "$base/SHASUMS256.txt"
-    $m = [regex]::Match($sums, "([0-9a-f]{64})\s+(node-v22\.[0-9.]+-win-$arch\.zip)")
-    if (-not $m.Success) { Fail "Node.js indirme dosyası bulunamadı (win-$arch)." }
-    $zip = Join-Path $tmp $m.Groups[2].Value
-    Invoke-WebRequest -Uri "$base/$($m.Groups[2].Value)" -OutFile $zip -UseBasicParsing
-    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $m.Groups[1].Value.ToUpper()) { Fail 'Node.js dosyası doğrulanamadı (SHA-256).' }
-    Expand-Archive $zip -DestinationPath (Join-Path $tmp 'node') -Force
-    $nodeDir = Join-Path $Dir 'node'
-    if (Test-Path $nodeDir) { Remove-Item $nodeDir -Recurse -Force }
-    Move-Item (Get-ChildItem (Join-Path $tmp 'node') -Directory | Select-Object -First 1).FullName $nodeDir
-    $node = $own
-  }
-  if (-not (Test-Node $node)) { Fail 'Node.js 22.13 veya üstü kurulamadı.' }
-  Write-Host "Node.js $(& $node -v)  ($node)"
 
   # ---------- uygulamalar ----------
   Say "Uygulamalar indiriliyor: $Dir"
@@ -79,6 +50,31 @@ try {
     Write-Host ($(if ($new) { 'indirildi:   ' } else { 'güncellendi: ' }) + $r)
   }
 
+  # ---------- sunucu programı (tek dosya) ----------
+  Say 'Sunucu programı indiriliyor'
+  $rel = 'https://github.com/tunagirit/renstek-server/releases/latest/download'
+  $exe = Join-Path $Dir 'renstek-server\renstek-server.exe'
+  $new = Join-Path $tmp 'renstek-server.exe'
+  Invoke-WebRequest -Uri "$rel/renstek-server-windows-x64.exe" -OutFile $new -UseBasicParsing
+  $sums = Get-Text "$rel/SHA256SUMS"
+  $m = [regex]::Match($sums, '([0-9a-f]{64})\s+renstek-server-windows-x64\.exe')
+  if (-not $m.Success -or (Get-FileHash $new -Algorithm SHA256).Hash -ne $m.Groups[1].Value.ToUpper()) { Fail 'Sunucu programı doğrulanamadı (SHA-256).' }
+  Move-Item $new $exe -Force
+  Write-Host "Renstek Server $(& $exe --version)"
+
+  # ---------- cihaz uygulamaları (APK / Windows kurulumları) → sunucunun ana sayfasından indirilir ----------
+  $dl = Join-Path $Data 'downloads'
+  New-Item -ItemType Directory -Force -Path $dl | Out-Null
+  foreach ($r in 'pms', 'pos', 'posm') {
+    try { $rel2 = Invoke-RestMethod -Uri "https://api.github.com/repos/tunagirit/renstek-$r/releases/latest" -UseBasicParsing } catch { continue }
+    $assets = @($rel2.assets | Where-Object { $_.name -match '\.(apk|exe|msi)$' })
+    foreach ($a in $assets) {
+      $f = Join-Path $dl $a.name
+      if (-not (Test-Path $f)) { Invoke-WebRequest -Uri $a.browser_download_url -OutFile $f -UseBasicParsing; Write-Host "uygulama:    $($a.name)" }
+    }
+    Get-ChildItem $dl -Filter "renstek-$r-*" | Where-Object { $assets.name -notcontains $_.Name } | Remove-Item -Force
+  }
+
   # ---------- açılışta otomatik başlatma (Görev Zamanlayıcı) ----------
   Say 'Açılışta otomatik başlatma ayarlanıyor'
   $start = Join-Path $Dir 'renstek-start.cmd'
@@ -90,7 +86,7 @@ try {
     "set DATA_DIR=$Data",
     "cd /d `"$Dir\renstek-server`"",
     ':loop',
-    "`"$node`" --disable-warning=ExperimentalWarning `"$Dir\renstek-server\server.js`" >> `"$Data\renstek.log`" 2>&1",
+    "`"$exe`" >> `"$Data\renstek.log`" 2>&1",
     'ping -n 4 127.0.0.1 >nul',
     'goto loop'
   ) | Set-Content -Path $start -Encoding ASCII

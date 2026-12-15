@@ -1,5 +1,6 @@
 # CHANGELOG.md'deki her sürüm için GitHub Release oluşturur (yoksa).
 # Release, o sürümün son commit'ine etiketlenir; notlar CHANGELOG'daki bölümden alınır.
+# Son sürüm için sunucu programı Linux (x64, arm64, armv7), Windows ve macOS'a derlenip eklenir.
 name: Release
 
 on:
@@ -7,6 +8,11 @@ on:
     branches: [main]
     paths: [CHANGELOG.md, .github/workflows/release.yml]
   workflow_dispatch:
+    inputs:
+      build:
+        description: Sunucu programını yeniden derle
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -14,10 +20,14 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - id: v
+        run: echo "version=$(grep -m1 -oP '^## \[\K[0-9][0-9.]*(?=\])' CHANGELOG.md)" >> "$GITHUB_OUTPUT"
       - name: Eksik sürümler için release oluştur
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,3 +51,65 @@ jobs:
             gh release create "v$v" --target "$target" --title "$title v$v" --notes-file notes.md "$latest_flag"
             echo "v$v oluşturuldu → ${target:0:7}"
           done
+
+  build:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64,   os: ubuntu-latest,    target: x86_64-unknown-linux-musl,      musl: true }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl,     musl: true }
+          - { name: linux-armv7, os: ubuntu-latest,    target: armv7-unknown-linux-musleabihf, cross: true }
+          - { name: windows-x64, os: windows-latest,   target: x86_64-pc-windows-msvc,         ext: .exe }
+          - { name: macos-arm64, os: macos-latest,     target: aarch64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - if: matrix.musl
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - if: matrix.cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+      - name: Derle
+        shell: bash
+        env:
+          RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
+        run: |
+          if [ "${{ matrix.cross }}" = true ]; then cross build --release --locked --target ${{ matrix.target }}
+          else cargo build --release --locked --target ${{ matrix.target }}; fi
+          mkdir -p out
+          cp "target/${{ matrix.target }}/release/renstek-server${{ matrix.ext }}" "out/renstek-server-${{ matrix.name }}${{ matrix.ext }}"
+      - if: matrix.cross != true
+        name: Çalışıyor mu
+        shell: bash
+        run: ./out/renstek-server-${{ matrix.name }}${{ matrix.ext }} --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+
+  publish:
+    needs: [release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release'e ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum renstek-server-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "v${{ needs.release.outputs.version }}" renstek-server-* SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## [2.0.0] – 2026-12-15
+
+### Değişenler
+- **Sunucu Rust ile yeniden yazıldı:** artık tek bir program dosyasıdır (≈ 4 MB). Node.js kurmak gerekmez; bellek kullanımı yaklaşık 6–10 MB'a indi. API, veritabanı, işlem kayıtları, kurulum sayfası ve yönetici şifresi aynen korunur; v1'den güncellemede veriler olduğu gibi kullanılır
+- **Hazır programlar:** her sürümde Linux (x64, arm64 / Raspberry Pi 4–5, armv7 / 32-bit Pi), Windows (x64) ve macOS (Apple Silicon) için program derlenir ve Releases'e eklenir; kurulum ve güncelleme betikleri doğru olanı indirip SHA-256 ile doğrular
+- Yönetici şifresini sıfırlama ve yedekten geri yükleme artık programın komutlarıdır: `renstek-server reset-pass`, `renstek-server restore <yedek>`
+- `update.sh` Node.js ile kurulmuş sunucuyu kendiliğinden yeni programa geçirir
+
+### Eklenenler
+- **Cihaz uygulamaları:** ana sayfada Android (garson telefonu) ve Windows (kasa, resepsiyon) uygulamalarının indirme bağlantıları; kurulum ve güncelleme betikleri bunları sunucuya indirir, cihazlar internete çıkmadan kurar
+- İşlem kayıtlarında porsiyon değişiklikleri ("1,5 porsiyon") görünür
+
 ## [1.1.1] – 2026-12-15
 
 ### Değişenler

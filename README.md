@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.1.1-455a64?style=for-the-badge" alt="v1.1.1">
+  <img src="https://img.shields.io/badge/version-v2.0.0-455a64?style=for-the-badge" alt="v2.0.0">
   <img src="https://img.shields.io/badge/Linux-x64_·_ARM-F26B1F?style=for-the-badge" alt="Linux">
   <img src="https://img.shields.io/badge/Windows-10_·_11_·_Server-F26B1F?style=for-the-badge" alt="Windows">
-  <img src="https://img.shields.io/badge/Node.js-22.13+-455a64?style=for-the-badge" alt="Node.js 22.13+">
+  <img src="https://img.shields.io/badge/Rust-tek_dosya-455a64?style=for-the-badge" alt="Rust · tek dosya">
 </p>
 
 <p align="center"><img src="docs/anasayfa.png" width="520" alt="Renstek Server ana sayfası"></p>
@@ -28,7 +28,7 @@
 - Bir cihazın bağlantısı koparsa o cihaz çalışmayı sürdürür; değişiklikler cihazda bekler, bağlantı gelince gönderilir. Aynı anda yapılan değişiklikler birleştirilir.
 
 ## Hangi cihaza kurulur?
-Sürekli açık kalacak herhangi bir küçük bilgisayar yeterli. Sunucu çok hafiftir (≈ 60 MB bellek).
+Sürekli açık kalacak herhangi bir küçük bilgisayar yeterli. Sunucu Rust ile yazılmış **tek bir dosyadır** (≈ 4 MB); Node.js ya da başka bir şey kurmak gerekmez ve çok az bellek kullanır (≈ 6–10 MB).
 
 | Cihaz | İşletim sistemi | Kurulum |
 |---|---|---|
@@ -36,7 +36,7 @@ Sürekli açık kalacak herhangi bir küçük bilgisayar yeterli. Sunucu çok ha
 | **Mini PC / kasa bilgisayarı** | Windows 10, 11 | [Windows](#windows) |
 | **Raspberry Pi** 4 / 5 | Raspberry Pi OS (64-bit) | [Linux](#linux) |
 | **Sunucu** veya sanal makine (Proxmox, VMware, Hyper-V) | Linux veya Windows Server | [Linux](#linux) / [Windows](#windows) |
-| Diğer (macOS, NAS, Docker…) | Node.js 22.13+ çalışan her sistem | [Elle kurulum](#elle-kurulum) |
+| Diğer (macOS, NAS…) | macOS veya hazır program olmayan sistemler | [Elle kurulum](#elle-kurulum) |
 
 **Öneriler:** cihazı modeme **kabloyla** bağlayın, modemden ona **sabit IP** verin (DHCP rezervasyonu) ve mümkünse küçük bir **UPS**'e takın. Raspberry Pi'de SD kart yerine USB SSD kullanmak veri güvenliğini artırır.
 
@@ -53,8 +53,8 @@ curl -fsSL https://raw.githubusercontent.com/tunagirit/renstek-server/main/insta
 
 Betik şunları yapar:
 1. Eksikse `git` ve `curl` kurar
-2. Node.js 22.13+ yoksa nodejs.org'dan resmi sürümü indirir ve doğrular (`/opt/renstek-node`, sistemdeki Node.js'e dokunmaz)
-3. Sunucuyu ve üç uygulamayı `~/renstek` klasörüne indirir
+2. Üç uygulamayı ve sunucu dosyalarını `~/renstek` klasörüne indirir
+3. İşlemciye uygun sunucu programını (x64, arm64, armv7) GitHub'dan indirip SHA-256 ile doğrular; Android ve Windows uygulamalarını da sunucunun ana sayfasından indirilebilsin diye alır
 4. Açılışta kendiliğinden başlayan `renstek` servisini kurar (systemd; systemd yoksa cron)
 5. Güvenlik duvarı açıksa (ufw / firewalld) portu yerel ağa açar
 6. Bağlanılacak adresleri ekrana yazar
@@ -71,8 +71,8 @@ irm https://raw.githubusercontent.com/tunagirit/renstek-server/main/install.ps1 
 ```
 
 Betik şunları yapar:
-1. Node.js 22.13+ yoksa nodejs.org'dan resmi sürümü indirir ve doğrular (`C:\Renstek\node`)
-2. Sunucuyu ve üç uygulamayı `C:\Renstek` klasörüne indirir (Git gerekmez)
+1. Sunucu programını (`renstek-server.exe`) indirip SHA-256 ile doğrular
+2. Üç uygulamayı `C:\Renstek` klasörüne indirir (Git gerekmez); Android ve Windows uygulamalarını da sunucunun ana sayfasından indirilebilsin diye alır
 3. Bilgisayar açılınca, kimse oturum açmasa da başlayan **Renstek Server** görevini kurar (Görev Zamanlayıcı)
 4. Windows Güvenlik Duvarı'nda portu yalnızca yerel ağa açar
 5. Prize takılıyken uyku modunu kapatır (sunucu gece de çalışsın diye)
@@ -81,15 +81,17 @@ Betik şunları yapar:
 Farklı port veya klasör için komuttan önce: `$env:PORT = '8080'; $env:RENSTEK_DIR = 'D:\Renstek'`
 
 ## Elle kurulum
-[Node.js 22.13 veya üstü](https://nodejs.org) kurulu her sistemde:
+Uygulamaları indirin ve [Releases](https://github.com/tunagirit/renstek-server/releases/latest) sayfasından sisteminize uygun programı (`renstek-server-linux-x64`, `-linux-arm64`, `-linux-armv7`, `-windows-x64.exe`, `-macos-arm64`) `renstek-server` klasörüne koyun:
 
 ```bash
 mkdir renstek && cd renstek
 for r in renstek-server renstek-pms renstek-pos renstek-posm; do git clone --depth 1 https://github.com/tunagirit/$r; done
-cd renstek-server && npm start
+cd renstek-server && ./renstek-server
 ```
 
-Sunucu `http://localhost:3000/` adresinde açılır. Uygulama klasörleri `renstek-server`'ın yanında durmalıdır (veya `APPS_DIR` ile gösterin). Ayarlar ortam değişkenleriyle verilir: `PORT` (3000), `HOST` (0.0.0.0), `APPS_DIR` (üst klasör), `DATA_DIR` (`./data`).
+Hazır program olmayan bir sistemde [Rust](https://rustup.rs) kuruluysa kaynaktan derleyin: `cargo build --release` (program `target/release/renstek-server`).
+
+Sunucu `http://localhost:3000/` adresinde açılır. Uygulama klasörleri programın bulunduğu klasörün yanında durmalıdır (veya `APPS_DIR` ile gösterin). Ayarlar ortam değişkenleriyle verilir: `PORT` (3000), `HOST` (0.0.0.0), `APPS_DIR` (programın bir üst klasörü), `DATA_DIR` (programın yanındaki `data`).
 
 ---
 
@@ -125,7 +127,7 @@ Sunucu ilk kurulduğunda **kurulum modunda** açılır: ana sayfada **Kurulum mo
 5. **Garsonlar:** isim ve 4 haneli PIN. Garsonlar telefonda bu PIN'le girer.
 6. **Kaydet:** eksikler listelenir. İlk kurulumda demo veriler silinir ve gerçek kullanıma geçilir; sonraki düzenlemelerde satış ve rezervasyonlar korunur.
 
-- Kurulum **yönetici şifresiyle** korunur (ilk kayıtta belirlenir). Şifreyi unutursanız sunucuda: `cd ~/renstek/renstek-server && node --disable-warning=ExperimentalWarning tools/reset-pass.js`
+- Kurulum **yönetici şifresiyle** korunur (ilk kayıtta belirlenir). Şifreyi unutursanız sunucuda: `~/renstek/renstek-server/renstek-server reset-pass ~/renstek/data` (Windows: `C:\Renstek\renstek-server\renstek-server.exe reset-pass C:\Renstek\data`)
 - Gün içinde ek masa gerekirse kurulumu değiştirmeye gerek yok: POS ve garson telefonundaki **Ek masa** ile isim ve kişi sayısı verip anında açılır. Geçici masalar hesap kapanınca kalkar.
 - Kurulum yapılmadıkça uygulamalar demo verilerle çalışır.
 
@@ -154,8 +156,8 @@ Kayıtlar `data/renstek.db` içinde tutulur; günlük JSON yedeğine dahil deği
 | Güncelle | `bash ~/renstek/renstek-server/update.sh` | Kurulum komutunu tekrar çalıştırın |
 | Durum | `systemctl status renstek` | `Get-ScheduledTask 'Renstek Server'` |
 | Günlük | `journalctl -u renstek -f` | `Get-Content C:\Renstek\data\renstek.log -Wait` |
-| Yeniden başlat | `sudo systemctl restart renstek` | `Stop-ScheduledTask 'Renstek Server'; Get-Process node \| Stop-Process; Start-ScheduledTask 'Renstek Server'` |
-| Durdur | `sudo systemctl stop renstek` | `Stop-ScheduledTask 'Renstek Server'; Get-Process node \| Stop-Process` |
+| Yeniden başlat | `sudo systemctl restart renstek` | `Stop-ScheduledTask 'Renstek Server'; Get-Process renstek-server \| Stop-Process; Start-ScheduledTask 'Renstek Server'` |
+| Durdur | `sudo systemctl stop renstek` | `Stop-ScheduledTask 'Renstek Server'; Get-Process renstek-server \| Stop-Process` |
 | Kaldır | `sudo systemctl disable --now renstek && sudo rm /etc/systemd/system/renstek.service` | `Unregister-ScheduledTask 'Renstek Server'; Remove-NetFirewallRule -DisplayName 'Renstek Server'` |
 
 Güncelleme ve kaldırma **verilere dokunmaz**. Veriler: Linux'ta `~/renstek/data`, Windows'ta `C:\Renstek\data`.
@@ -168,11 +170,10 @@ Güncelleme ve kaldırma **verilere dokunmaz**. Veriler: Linux'ta `~/renstek/dat
 Yedekten geri yüklemek için önce sunucuyu durdurun, sonra:
 
 ```bash
-cd ~/renstek/renstek-server
-node --disable-warning=ExperimentalWarning tools/restore.js ~/renstek/data/backups/renstek-2026-12-14.json
+~/renstek/renstek-server/renstek-server restore ~/renstek/data/backups/renstek-2026-12-14.json ~/renstek/data
 ```
 
-Windows'ta: `cd C:\Renstek\renstek-server` ve (Node.js kurulumla geldiyse `node` yerine `C:\Renstek\node\node.exe`) `node tools\restore.js C:\Renstek\data\backups\renstek-2026-12-14.json`. Ardından sunucuyu başlatın; cihazlar geri yüklenen veriyi kendiliğinden alır.
+Windows'ta: `C:\Renstek\renstek-server\renstek-server.exe restore C:\Renstek\data\backups\renstek-2026-12-14.json C:\Renstek\data`. Ardından sunucuyu başlatın; cihazlar geri yüklenen veriyi kendiliğinden alır.
 
 ## Güvenlik
 Bu sürüm **yalnızca güvenilir yerel ağ** içindir. İşletme kurulumu yönetici şifresiyle korunur; diğer veriler için henüz kullanıcı girişi yoktur ve ağdaki herkes verilere erişebilir.
@@ -191,9 +192,10 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | Sunucu çalışmıyor | Linux: `journalctl -u renstek -n 50` · Windows: `C:\Renstek\data\renstek.log` |
 
 ## Nasıl çalışır?
-- **Sunucu:** `server.js`, dış bağımlılığı olmayan bir Node.js sunucusudur. Veriler `node:sqlite` ile saklanır, değişiklikler Server-Sent Events ile yayınlanır.
+- **Sunucu:** Rust ile yazılmıştır (`src/`: axum, SQLite). Kurulum ve kayıt sayfaları programın içine gömülüdür; tek dosya olarak dağıtılır. Veriler SQLite'ta saklanır, değişiklikler Server-Sent Events ile yayınlanır. Node.js ile çalışan v1 sürümünün veritabanı ve yönetici şifresi aynen kullanılır.
 - **Uygulamalar:** Her uygulamanın içinde `client/renstek-sync.js` gömülüdür. Uygulama sunucudan açıldığında verileri sunucudan alır, değişiklikleri sürüm numarasıyla gönderir; çakışmada sunucudaki son halin üzerine kendi değişikliklerini uygulayıp tekrar dener. GitHub Pages'teki demo adreslerinden açıldığında sunucuya bağlanmaz, demo modunda çalışır.
-- `client/renstek-sync.js` değiştirildiğinde uygulamalara yeniden gömmek için: `node tools/embed.js <uygulamaların klasörü>`
+- Derleme: `cargo build --release` · Testler: `cargo test`
+- `client/renstek-sync.js` değiştirildiğinde uygulamalara yeniden gömmek için (geliştirici aracı, Node.js gerekir): `node tools/embed.js <uygulamaların klasörü>`
 
 ### API
 | Yöntem | Yol | Açıklama |
@@ -204,6 +206,7 @@ Kullanıcı girişi ve roller sonraki sürümlerde gelecek.
 | PUT | `/api/docs/:anahtar` | `{ base, client, data }` — sürüm eşleşmezse 409 |
 | GET | `/api/events` | Canlı değişiklik akışı (SSE) |
 | GET | `/api/backup` | Tüm verilerin JSON yedeği |
+| GET | `/indir/:dosya` | Cihaz uygulamaları (APK, Windows kurulumu) |
 | GET | `/api/log` | İşlem kayıtları — `from`, `to` (ms), `app`, `who`, `q`, `limit`, `offset` |
 | GET | `/api/log/csv` | Aynı filtrelerle CSV (Excel) |
 | GET | `/api/log/meta` | Kayıt sayısı, en eski kayıt, saklama süresi, personel listesi |

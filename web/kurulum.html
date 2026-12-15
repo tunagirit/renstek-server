@@ -540,7 +540,7 @@ function lock(msg) {
     <form id="lf"><label class="f">Şifre<input type="password" id="lp" autocomplete="current-password" autofocus></label>
     <div class="hint" id="le" style="color:var(--err);min-height:18px;margin-top:6px">${esc(msg || '')}</div>
     <div class="row" style="margin-top:8px"><button class="btn pri" type="submit">Giriş</button><a class="btn" href="/">Vazgeç</a></div></form>
-    <p class="hint" style="margin:14px 0 0">Şifreyi unuttuysanız sunucuda <code>node tools/reset-pass.js</code> komutuyla sıfırlayabilirsiniz.</p></div></div>`;
+    <p class="hint" style="margin:14px 0 0">Şifreyi unuttuysanız sunucuda <code>renstek-server reset-pass</code> komutuyla sıfırlayabilirsiniz.</p></div></div>`;
   $('#lf').onsubmit = async e => {
     e.preventDefault(); const p = $('#lp').value;
     const r = await fetch('/api/setup/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass: p }) });

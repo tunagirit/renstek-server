@@ -16,7 +16,6 @@ DIR="${RENSTEK_DIR:-$HOME/renstek}"
 PORT="${PORT:-3000}"
 REPOS="renstek-server renstek-pms renstek-pos renstek-posm"
 GH="https://github.com/tunagirit"
-NODE_DIR="/opt/renstek-node"
 RUN_USER="$(id -un)"
 
 say()  { printf '\n\033[1;38;5;208m▸ %s\033[0m\n' "$*"; }
@@ -28,7 +27,7 @@ if [ "$(id -u)" -eq 0 ]; then SUDO=""; else
   SUDO="sudo"
 fi
 
-# ---------- paketler: git, curl, tar ----------
+# ---------- paketler: git, curl ----------
 pkg_install() {
   if   command -v apt-get >/dev/null 2>&1; then $SUDO apt-get update -y -qq && $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@"
   elif command -v dnf     >/dev/null 2>&1; then $SUDO dnf install -y -q "$@"
@@ -40,39 +39,9 @@ pkg_install() {
 }
 say "Gerekli paketler kontrol ediliyor"
 need=""
-for c in git curl tar gzip; do command -v $c >/dev/null 2>&1 || need="$need $c"; done
+for c in git curl; do command -v $c >/dev/null 2>&1 || need="$need $c"; done
 [ -n "$need" ] && pkg_install $need ca-certificates
-echo "git, curl, tar, gzip hazır"
-
-# ---------- Node.js 22.13+ ----------
-node_ok() { "$1" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' >/dev/null 2>&1; }
-NODE=""
-if command -v node >/dev/null 2>&1 && node_ok "$(command -v node)"; then NODE="$(command -v node)"
-elif [ -x "$NODE_DIR/bin/node" ] && node_ok "$NODE_DIR/bin/node"; then NODE="$NODE_DIR/bin/node"
-else
-  case "$(uname -m)" in
-    x86_64|amd64)  ARCH=x64 ;;
-    aarch64|arm64) ARCH=arm64 ;;
-    armv7l|armv8l) ARCH=armv7l ;;
-    *) fail "Bu işlemci desteklenmiyor: $(uname -m). Node.js 22.13+ kurup betiği tekrar çalıştırın." ;;
-  esac
-  if [ -f /etc/alpine-release ]; then pkg_install nodejs; command -v node >/dev/null && node_ok "$(command -v node)" && NODE="$(command -v node)"; fi
-  if [ -z "$NODE" ]; then
-    say "Node.js 22 indiriliyor (nodejs.org, linux-$ARCH)"
-    BASE="https://nodejs.org/dist/latest-v22.x"
-    SUMS="$(curl -fsSL "$BASE/SHASUMS256.txt")"
-    FILE="$(printf '%s\n' "$SUMS" | awk '{print $2}' | grep -E "^node-v22\.[0-9.]+-linux-$ARCH\.tar\.gz$" | head -1)"
-    [ -n "$FILE" ] || fail "Node.js indirme dosyası bulunamadı (linux-$ARCH)."
-    TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-    curl -fsSL "$BASE/$FILE" -o "$TMP/$FILE"
-    ( cd "$TMP" && printf '%s\n' "$SUMS" | grep " $FILE\$" | sha256sum -c --quiet - ) || fail "Node.js dosyası doğrulanamadı (SHA-256)."
-    $SUDO rm -rf "$NODE_DIR" && $SUDO mkdir -p "$NODE_DIR"
-    $SUDO tar -xzf "$TMP/$FILE" -C "$NODE_DIR" --strip-components=1 --no-same-owner
-    NODE="$NODE_DIR/bin/node"
-  fi
-fi
-node_ok "$NODE" || fail "Node.js 22.13 veya üstü kurulamadı."
-echo "Node.js $("$NODE" -v)  ($NODE)"
+echo "git ve curl hazır"
 
 # ---------- uygulamalar ----------
 say "Uygulamalar indiriliyor: $DIR"
@@ -82,8 +51,18 @@ for r in $REPOS; do
   else git clone --quiet --depth 1 "$GH/$r" "$DIR/$r" && echo "indirildi:   $r"; fi
 done
 
+# ---------- sunucu programı (tek dosya, Rust) ve cihaz uygulamaları ----------
+say "Sunucu programı indiriliyor"
+BIN="$DIR/renstek-server/renstek-server"
+if ! bash "$DIR/renstek-server/tools/fetch.sh" "$DIR"; then
+  if command -v cargo >/dev/null 2>&1; then
+    say "Hazır program alınamadı; kaynaktan derleniyor (birkaç dakika sürebilir)"
+    ( cd "$DIR/renstek-server" && cargo build --release --quiet ) && cp -f "$DIR/renstek-server/target/release/renstek-server" "$BIN"
+  fi
+fi
+[ -x "$BIN" ] || fail "Sunucu programı indirilemedi. İnternet bağlantısını kontrol edip betiği tekrar çalıştırın."
+
 # ---------- otomatik başlatma ----------
-ARGS="--disable-warning=ExperimentalWarning server.js"
 if [ -d /run/systemd/system ]; then
   say "Sistem servisi kuruluyor (açılışta otomatik başlar)"
   $SUDO tee /etc/systemd/system/renstek.service >/dev/null <<UNIT
@@ -99,7 +78,7 @@ WorkingDirectory=$DIR/renstek-server
 Environment=PORT=$PORT
 Environment=APPS_DIR=$DIR
 Environment=DATA_DIR=$DIR/data
-ExecStart=$NODE $ARGS
+ExecStart=$BIN
 Restart=always
 RestartSec=3
 
@@ -118,11 +97,11 @@ else
 # Durdurmak için:  $DIR/renstek-start.sh stop
 P="$DIR/data"
 [ -f "\$P/loop.pid" ] && kill "\$(cat "\$P/loop.pid")" 2>/dev/null
-[ -f "\$P/node.pid" ] && kill "\$(cat "\$P/node.pid")" 2>/dev/null
-rm -f "\$P/loop.pid" "\$P/node.pid"
+[ -f "\$P/server.pid" ] && kill "\$(cat "\$P/server.pid")" 2>/dev/null
+rm -f "\$P/loop.pid" "\$P/server.pid"
 [ "\$1" = stop ] && { echo "Renstek Server durduruldu."; exit 0; }
 cd "$DIR/renstek-server" || exit 1
-nohup sh -c 'echo \$\$ > "$DIR/data/loop.pid"; while :; do PORT=$PORT APPS_DIR="$DIR" DATA_DIR="$DIR/data" "$NODE" $ARGS & echo \$! > "$DIR/data/node.pid"; wait \$!; sleep 3; done' >> "$DIR/data/renstek.log" 2>&1 &
+nohup sh -c 'echo \$\$ > "$DIR/data/loop.pid"; while :; do PORT=$PORT APPS_DIR="$DIR" DATA_DIR="$DIR/data" "$BIN" & echo \$! > "$DIR/data/server.pid"; wait \$!; sleep 3; done' >> "$DIR/data/renstek.log" 2>&1 &
 echo "Renstek Server başlatıldı."
 START
   chmod +x "$DIR/renstek-start.sh"
@@ -144,7 +123,9 @@ ok=""
 for i in $(seq 20); do curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 && { ok=1; break; }; sleep 0.5; done
 if [ -n "$ok" ]; then
   say "Renstek Server çalışıyor"
-  "$NODE" -e 'for (const i of Object.values(require("os").networkInterfaces()).flat()) if (i.family === "IPv4" && !i.internal) console.log("  http://" + i.address + ":" + process.argv[1] + "/")' "$PORT"
+  for ip in $(hostname -I 2>/dev/null || ip -4 -o addr show scope global 2>/dev/null | awk '{sub(/\/.*/,"",$4); print $4}'); do
+    case "$ip" in *:*) ;; *) echo "  http://$ip:$PORT/" ;; esac
+  done
   echo "  http://$(uname -n).local:$PORT/"
   echo
   echo "Kasa, telefon ve bilgisayarlar bu sunucuyla aynı ağdayken yukarıdaki adreslerden birini açın."
