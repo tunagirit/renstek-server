@@ -1,6 +1,11 @@
 # Değişiklik Günlüğü
 
-## [1.1.3] – 2026-12-26
+## [0.12.2] – 2026-12-26
+
+### Değişenler
+- **Yeni sürüm numarası:** uygulama artık yeni sıradaki numarasını gösteriyor. Yeni özellik yok
+
+## [0.12.1] – 2026-12-26
 
 ### Değişenler
 - **Yeni sürüm numaralarına hazırlık:** sürümler bundan sonra 0.1.0'dan başlayan sırayla numaralanacak. Sunucu ve cihaz uygulamaları bu sürümle yeni numaraları da güncelleme olarak tanır; bu yüzden bu sürümü atlamadan kurun
