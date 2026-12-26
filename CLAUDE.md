@@ -10,6 +10,11 @@ Bu kural Renstek'in tüm projelerinde geçerlidir. Her yayında kendiliğinden u
 
 Akış: `0.1.0` → `0.1.1` / `0.1.2` (düzeltmeler) → `0.2.0` (yeni özellik) → `0.2.1` (düzeltmeler)
 
-## Bu projede dikkat
+## Bu projede 0.1.0'a geçiş
 
-Yayındaki sürüm şu an `1.1.2`. Kurulu uygulamalar yalnız daha büyük numarayı güncelleme sayar; numara `0.x.x`'e düşürülürse güncellenmeleri durur. Proje sahibi geçişin nasıl yapılacağına karar verene kadar numarayı düşürme ve yeni yayın yapma.
+Proje sahibinin kararı: bu proje de `0.1.0`'dan başlar, sonrası yukarıdaki kurala göre ilerler. Yayındaki sürüm şu an `1.1.2` ve kurulu uygulamalar yalnız daha büyük numarayı güncelleme sayar. Bu yüzden sıra şöyledir:
+
+1. **Geçiş sürümü:** eski numaralamayla son bir yayın. Güncelleme denetimi bu sürümde `0.x.x`'i `1.x.x`'ten yeni sayar.
+2. **`0.1.0`:** kurulu uygulamalar geçiş sürümünü aldıktan sonra yayımlanır. Android'in `versionCode` değeri hiç küçülmez.
+
+Geçiş sürümü yayımlanmadan `0.1.0` yayımlama.
