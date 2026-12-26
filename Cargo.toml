@@ -1,6 +1,6 @@
 [package]
 name = "renstek-server"
-version = "0.12.2"
+version = "0.13.0"
 edition = "2021"
 description = "Renstek PMS, POS ve POSM için işletme içi yerel sunucu"
 license = "UNLICENSED"

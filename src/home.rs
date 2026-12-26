@@ -93,15 +93,19 @@ fn kind(n: &str) -> Option<(&str, &'static str, &'static str)> {
 fn label(n: &str) -> String {
     let short = n.strip_prefix("renstek-").and_then(|r| r.split('-').next()).unwrap_or("");
     let os = kind(n).map(|k| k.2).unwrap_or("");
-    format!("Renstek {} · {os}", short.to_uppercase())
+    let name = match short { "launcher" => "Launcher".to_string(), "announce" => "Announce".to_string(), x => x.to_uppercase() };
+    format!("Renstek {name} · {os}")
 }
 fn downloads_card(st: &AppState) -> String {
     let files = download_files(st);
     if files.is_empty() {
         return r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="m" style="margin:0">Telefon (Android) ve bilgisayar (Windows, macOS, Linux) uygulamaları henüz indirilmedi. Aşağıdaki <b>Güncelleme</b> kartından <b>Şimdi güncelle</b>'ye basınca buraya gelir; ya da GitHub'daki Releases sayfasından indirin.</div></div>"#.into();
     }
-    format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2><div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir; macOS ilk açılışta uygulamaya sağ tıklayıp <b>Aç</b> demek gerekir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
-        files.iter().map(|(n, sz)| format!(r#"<a href="/indir/{}">⬇ {} <small>{:.0} MB</small></a>"#, esc(n), label(n), *sz as f64 / 1048576.0)).collect::<String>())
+    // Launcher varsa en üstte tek büyük düğme: diğer Windows uygulamalarını o kurar
+    let launcher = files.iter().rev().find(|(n, _)| n.starts_with("renstek-launcher-") && n.ends_with("-setup.exe")).map(|(n, sz)| format!(
+        r#"<a class="ub" style="display:block;text-align:center;text-decoration:none;padding:13px" href="/indir/{}">Renstek Launcher'ı indir (Windows · {:.0} MB)</a><div class="m" style="margin:8px 0 14px">PMS, POS ve Announce'u kurar, açar ve günceller. Aşağıdaki dosyalar tek tek kurmak isteyenler içindir.</div>"#, esc(n), *sz as f64 / 1048576.0)).unwrap_or_default();
+    format!(r#"<div class="card"><h2>Cihaz uygulamaları</h2>{launcher}<div class="dl">{}</div><div class="m" style="margin:8px 0 0">Telefona APK kurarken bir kerelik "bilinmeyen kaynaklara izin ver" onayı istenir; macOS ilk açılışta uygulamaya sağ tıklayıp <b>Aç</b> demek gerekir. Uygulama açılınca sunucu adresini girin ya da <b>Ağda ara</b>'ya dokunun.</div></div>"#,
+        files.iter().filter(|(n, _)| !n.starts_with("renstek-launcher-")).map(|(n, sz)| format!(r#"<a href="/indir/{}">⬇ {} <small>{:.0} MB</small></a>"#, esc(n), label(n), *sz as f64 / 1048576.0)).collect::<String>())
 }
 /* ---------- lisans kartı: demo durumu, sunucu kimliği, lisans kodu girişi ---------- */
 fn license_card(st: &AppState, has_pass: bool) -> String {
@@ -127,7 +131,7 @@ $('lm').textContent='Doğrulanıyor…';fetch('/api/license',{{method:'POST',hea
 fn update_card(has_pass: bool) -> String {
     format!(r##"<div class="card" id="up"><h2>Güncelleme</h2><div id="upt" class="m" style="margin:0">Denetleniyor…</div><div id="upl" class="m" style="margin:6px 0 0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="upb" class="ub" hidden>Şimdi güncelle</button><button id="upc" class="ub o">Güncellemeleri denetle</button></div>
-<div class="m" style="margin:8px 0 0">Sunucu programı, PMS · PMSM · POS · POSM ve cihaz uygulamaları GitHub'dan indirilir; veriler korunur. Güncellemeden sonra açık ekranlarda <b>Yenile</b>, masaüstü ve Android uygulamalarında <b>Güncelle</b> bildirimi çıkar.</div></div>
+<div class="m" style="margin:8px 0 0">Sunucu programı, PMS · PMSM · POS · POSM · Menu ve cihaz uygulamaları GitHub'dan indirilir; veriler korunur. Güncellemeden sonra açık ekranlarda <b>Yenile</b>, masaüstü ve Android uygulamalarında <b>Güncelle</b> bildirimi çıkar.</div></div>
 <style>.ub{{border:0;border-radius:8px;background:#F26B1F;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;padding:9px 14px;cursor:pointer}}.ub.o{{background:none;color:#e05a0c;border:1px solid #F26B1F}}.ub:disabled{{opacity:.5;cursor:default}}.nv{{color:#e05a0c;font-weight:600}}</style>
 <script>(()=>{{const PASS={has_pass},$=i=>document.getElementById(i),T=$('upt'),L=$('upl'),B=$('upb'),C=$('upc');
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}})[c]);

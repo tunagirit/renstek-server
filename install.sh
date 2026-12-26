@@ -14,7 +14,7 @@ set -euo pipefail
 main() {
 DIR="${RENSTEK_DIR:-$HOME/renstek}"
 PORT="${PORT:-3000}"
-REPOS="renstek-server renstek-pms renstek-pmsm renstek-pos renstek-posm"
+REPOS="renstek-server renstek-pms renstek-pmsm renstek-pos renstek-posm renstek-menu"
 GH="https://github.com/tunagirit"
 RUN_USER="$(id -un)"
 
@@ -151,9 +151,10 @@ fi
 
 # ---------- güvenlik duvarı ----------
 if command -v ufw >/dev/null 2>&1 && $SUDO ufw status 2>/dev/null | grep -q "Status: active"; then
+  $SUDO ufw allow 3001/tcp comment "Renstek Menu" >/dev/null || true
   $SUDO ufw allow "$PORT/tcp" comment "Renstek Server" >/dev/null && echo "Güvenlik duvarı (ufw): $PORT/tcp açıldı"
 elif command -v firewall-cmd >/dev/null 2>&1 && $SUDO firewall-cmd --state >/dev/null 2>&1; then
-  $SUDO firewall-cmd --quiet --permanent --add-port="$PORT/tcp" && $SUDO firewall-cmd --quiet --reload && echo "Güvenlik duvarı (firewalld): $PORT/tcp açıldı"
+  $SUDO firewall-cmd --quiet --permanent --add-port="$PORT/tcp" --add-port=3001/tcp && $SUDO firewall-cmd --quiet --reload && echo "Güvenlik duvarı (firewalld): $PORT/tcp açıldı"
 fi
 
 # ---------- kontrol ----------

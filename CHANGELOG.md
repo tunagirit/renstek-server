@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## [0.13.0] – 2026-12-26
+
+### Eklenenler
+- **Renstek Menu (QR menü):** misafir masadaki kodu okutur, menü telefonunda açılır. Ürünler ve fiyatlar POS'tan gelir. Kodlar `/renstek-menu/qr.html` sayfasından yazdırılır
+- **Misafir kapısı (port 3001):** yalnızca menüyü verir; işletme verileri ve diğer uygulamalar bu porttan açılmaz. Misafir Wi-Fi'ından 3000 portunu kapatıp yalnızca 3001'e izin verin. `MENU_PORT` ile değişir, 0 kapatır. Var olan kurulumda güvenlik duvarına 3001 için izin eklemek üzere kurulum komutunu bir kez daha çalıştırın
+- **Renstek Launcher:** ana sayfadaki "Cihaz uygulamaları" bölümünden indirilir; PMS, POS ve Announce'u kurar ve günceller
+- `GET /api/menu`: ürün, fiyat, kategori ve masa adları
+
 ## [0.12.2] – 2026-12-26
 
 ### Değişenler

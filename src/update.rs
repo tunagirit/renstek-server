@@ -10,7 +10,9 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 const OWNER: &str = "tunagirit";
-const REPOS: [&str; 5] = ["renstek-server", "renstek-pms", "renstek-pmsm", "renstek-pos", "renstek-posm"];
+const REPOS: [&str; 6] = ["renstek-server", "renstek-pms", "renstek-pmsm", "renstek-pos", "renstek-posm", "renstek-menu"];
+/// Web sayfası olmayan, yalnızca cihaza kurulan uygulamalar
+const DEVICE_ONLY: [(&str, &str); 2] = [("renstek-launcher", "Renstek Launcher"), ("renstek-announce", "Renstek Announce")];
 const CHECK_EVERY_MS: i64 = 6 * 3600 * 1000;
 
 #[derive(Default)]
@@ -97,6 +99,17 @@ fn latest(repo: &str) -> Result<Rel, String> {
     Ok(Rel { tag, assets: arr(&v, "assets").iter().map(|a| (s(a, "name"), s(a, "browser_download_url"))).collect() })
 }
 fn has_git() -> bool { cmd("git").arg("--version").output().map(|o| o.status.success()).unwrap_or(false) }
+
+/// Sunucudaki paket adı: renstek-<uygulama>-<sürüm>-setup.exe, -macos.dmg, -linux.deb, -linux.AppImage, .apk
+/// Announce'un paketleri Tauri'nin kendi adlarıyla yayımlanır (Renstek.Announce_0.1.0_x64-setup.exe); burada düzeltilir.
+fn package_name(short: &str, ver: &str, n: &str) -> Option<String> {
+    if ![".apk", ".exe", ".msi", ".dmg", ".AppImage", ".deb"].iter().any(|x| n.ends_with(x)) { return None; }
+    let stem = format!("renstek-{short}-{ver}");
+    if n.starts_with(&stem) && !n.starts_with(&format!("{stem}_")) { return Some(n.to_string()); }
+    let suffix = [("-setup.exe", "-setup.exe"), (".dmg", "-macos.dmg"), (".AppImage", "-linux.AppImage"), (".deb", "-linux.deb"), (".apk", ".apk")]
+        .iter().find(|(e, _)| n.ends_with(e))?.1;
+    Some(format!("{stem}{suffix}"))
+}
 
 /* ---------- denetim ---------- */
 fn check(st: &AppState) -> Value {
@@ -202,11 +215,11 @@ fn update_inner(st: &AppState, tmp: &Path) -> Result<bool, String> {
     // 2) cihaz uygulamalarının kurulum dosyaları (APK, EXE, DMG, AppImage, DEB) → <veri>/downloads
     let dl = st.cfg.data_dir.join("downloads");
     std::fs::create_dir_all(&dl).map_err(|e| e.to_string())?;
-    for (id, _) in APPS {
+    for id in APPS.iter().map(|(id, _)| *id).chain(DEVICE_ONLY.iter().map(|(id, _)| *id)) {
         let short = id.trim_start_matches("renstek-");
         let Ok(rel) = latest(id) else { continue };
-        let files: Vec<&(String, String)> = rel.assets.iter()
-            .filter(|(n, _)| [".apk", ".exe", ".msi", ".dmg", ".AppImage", ".deb"].iter().any(|x| n.ends_with(x))).collect();
+        let files: Vec<(String, String)> = rel.assets.iter()
+            .filter_map(|(n, u)| Some((package_name(short, &rel.tag, n)?, u.clone()))).collect();
         if files.is_empty() { continue; }
         let mut got = 0;
         for (n, url) in &files {
@@ -252,7 +265,7 @@ fn update_inner(st: &AppState, tmp: &Path) -> Result<bool, String> {
 fn done(errors: usize, restart: bool) -> Result<bool, String> {
     if errors > 0 { Err(format!("Güncelleme tamamlandı, {errors} hata var (ayrıntılar yukarıda)")) } else { Ok(restart) }
 }
-fn name(id: &str) -> String { APPS.iter().find(|(i, _)| *i == id).map(|(_, n)| n.to_string()).unwrap_or_else(|| "Renstek Server".into()) }
+fn name(id: &str) -> String { APPS.iter().chain(DEVICE_ONLY.iter()).find(|(i, _)| *i == id).map(|(_, n)| n.to_string()).unwrap_or_else(|| "Renstek Server".into()) }
 fn first_line(e: &str) -> &str { e.lines().next().unwrap_or(e) }
 
 /// Yeni programla yeniden başla. Unix (Linux, macOS, Termux): aynı süreç numarasıyla yeni programa geçer;
@@ -275,5 +288,14 @@ mod tests {
         assert!(newer("2.10.0", "2.9.9") && newer("v1.4.1", "1.4.0") && !newer("1.4.0", "1.4.0") && !newer("1.3.9", "1.4.0"));
         assert!(newer("v0.12.1", "1.1.3") && !newer("1.1.3", "0.12.1") && newer("0.13.0", "0.12.9") && newer("0.1.10", "0.1.9") && !newer("", "1.1.3"));
         assert!(asset().is_some());
+    }
+    #[test]
+    fn package_names() {
+        let p = |n: &str| package_name("announce", "0.1.0", n);
+        assert_eq!(p("Renstek.Announce_0.1.0_x64-setup.exe").unwrap(), "renstek-announce-0.1.0-setup.exe");
+        assert_eq!(p("Renstek.Announce_0.1.0_amd64.deb").unwrap(), "renstek-announce-0.1.0-linux.deb");
+        assert_eq!(p("renstek-announce-0.1.0_android-arm64.apk").unwrap(), "renstek-announce-0.1.0.apk");
+        assert!(p("Renstek.Announce_0.1.0_x64_tr-TR.msi").is_none() && p("Renstek.Announce_universal.app.tar.gz").is_none());
+        assert_eq!(package_name("pos", "0.13.2", "renstek-pos-0.13.2-setup.exe").unwrap(), "renstek-pos-0.13.2-setup.exe");
     }
 }

@@ -9,6 +9,7 @@
 mod activity;
 mod home;
 mod license;
+mod menu;
 mod gmp;
 mod print;
 mod update;
@@ -31,7 +32,7 @@ use util::*;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_BODY: usize = 20 * 1024 * 1024;
 const KEEP_BACKUPS: usize = 14;
-pub const APPS: [(&str, &str); 4] = [("renstek-pms", "Renstek PMS"), ("renstek-pmsm", "Renstek PMSM"), ("renstek-pos", "Renstek POS"), ("renstek-posm", "Renstek POSM")];
+pub const APPS: [(&str, &str); 5] = [("renstek-pms", "Renstek PMS"), ("renstek-pmsm", "Renstek PMSM"), ("renstek-pos", "Renstek POS"), ("renstek-posm", "Renstek POSM"), ("renstek-menu", "Renstek Menu")];
 const LOGGED: [&str; 2] = ["renstek-pos-v1", "renstek-pms-v1"];
 pub const SETUP_KEY: &str = "renstek-setup-v1";
 pub const RETENTION: [(i64, &str); 5] = [(7, "1 hafta"), (30, "1 ay"), (90, "3 ay"), (365, "1 yıl"), (0, "Süresiz (silme)")];
@@ -46,7 +47,7 @@ const ASSETS: [(&str, &[u8]); 4] = [
     ("icon-512.png", include_bytes!("../assets/icon-512.png")),
 ];
 
-pub struct Cfg { pub port: u16, pub host: String, pub apps_dir: PathBuf, pub data_dir: PathBuf }
+pub struct Cfg { pub port: u16, pub menu_port: u16, pub host: String, pub apps_dir: PathBuf, pub data_dir: PathBuf }
 
 struct Conn { tx: UnboundedSender<Bytes>, app: String }
 #[derive(Default)]
@@ -571,6 +572,7 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
         };
     }
     if let Some(rest) = path.strip_prefix("/api/gmp/") { return gmp_api(&st, addr.ip(), &head.method, &head.headers, rest, body).await; }
+    if path == "/api/menu" && head.method == Method::GET { return menu_res(&st); }
     if path == "/api/version" { return json_res(200, &update::version_json(&st)); }
     if path == "/api/update" {
         if head.method == Method::POST {
@@ -601,6 +603,27 @@ async fn handle(State(st): State<S>, ConnectInfo(addr): ConnectInfo<SocketAddr>,
     }
     if let Some(r) = home::download(&st, &path).await { return r; }
     if let Some(r) = serve_static(&st, &path, qs.as_deref()).await { return r; }
+    text(404, "Bulunamadı")
+}
+
+/* ---------- QR menü: misafir kapısı ----------
+   Misafir telefonları bu porta bağlanır. Buradan yalnızca menü sayfası ve /api/menu açılır; veriler, kurulum ve
+   diğer uygulamalar bu porttan görünmez. Misafir Wi-Fi'ından sunucunun sadece bu portuna izin verilir. */
+fn menu_res(st: &AppState) -> Response {
+    let doc = |k: &str| get_doc(&st.db(), k).and_then(|d| serde_json::from_str::<Value>(&d.data).ok()).unwrap_or(Value::Null);
+    let mut m = menu::public(&doc("renstek-pos-v1"), &doc(SETUP_KEY));
+    m["port"] = json!(st.cfg.menu_port);
+    json_res(200, &m)
+}
+async fn guest(State(st): State<S>, req: Request) -> Response {
+    if req.method() != Method::GET && req.method() != Method::HEAD { return json_res(405, &json!({ "error": "Yöntem desteklenmiyor" })); }
+    let path = req.uri().path();
+    let qr_page = percent_encoding::percent_decode_str(path).decode_utf8_lossy().to_lowercase().contains("qr.html");
+    if path == "/api/menu" { return menu_res(&st); }
+    if path == "/" { return redirect(302, "/renstek-menu/"); }
+    if (path == "/renstek-menu" || path.starts_with("/renstek-menu/")) && !qr_page {
+        if let Some(r) = serve_static(&st, path, req.uri().query()).await { return r; }
+    }
     text(404, "Bulunamadı")
 }
 
@@ -680,7 +703,7 @@ Kullanım:
   renstek-server reset-pass [veri]       yönetici şifresini siler
   renstek-server restore <yedek> [veri]  yedekten geri yükler (önce sunucuyu durdurun)
   renstek-server --version
-Ortam değişkenleri: PORT (3000), HOST (0.0.0.0), APPS_DIR (programın bir üst klasörü), DATA_DIR (programın yanındaki data)");
+Ortam değişkenleri: PORT (3000), MENU_PORT (3001, misafirin QR menüsü; 0 = kapalı), HOST (0.0.0.0), APPS_DIR (programın bir üst klasörü), DATA_DIR (programın yanındaki data)");
 }
 
 pub fn platform() -> String {
@@ -705,6 +728,7 @@ async fn main() {
     }
     let cfg = Cfg {
         port: std::env::var("PORT").ok().and_then(|p| p.parse().ok()).filter(|p| *p > 0).unwrap_or(3000),
+        menu_port: std::env::var("MENU_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3001),
         host: std::env::var("HOST").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| "0.0.0.0".into()),
         apps_dir: abs(std::env::var("APPS_DIR").map(PathBuf::from).unwrap_or_else(|_| exe_dir().join(".."))),
         data_dir: abs(default_data_dir()),
@@ -735,6 +759,19 @@ async fn main() {
     backup(&st, false);
     prune_log(&st);
     update::spawn_checker(st.clone());
+
+    // menü portu açılamazsa sunucunun kalanı çalışmaya devam eder
+    if st.cfg.menu_port > 0 && st.cfg.menu_port != st.cfg.port {
+        let router = axum::Router::new().fallback(guest).with_state(st.clone());
+        let a = SocketAddr::new(addr.ip(), st.cfg.menu_port);
+        tokio::spawn(async move {
+            for _ in 0..20 {
+                if let Ok(l) = tokio::net::TcpListener::bind(a).await { println!("  QR menü:     port {}", a.port()); axum::serve(l, router).await.ok(); return; }
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
+            eprintln!("QR menü portu {a} açılamadı; menü yalnızca ana porttan çalışır");
+        });
+    }
 
     let app = axum::Router::new().fallback(handle).with_state(st.clone());
     let stop = { let st = st.clone(); async move {
