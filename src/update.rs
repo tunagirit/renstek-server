@@ -36,11 +36,14 @@ fn asset() -> Option<&'static str> {
     else { None }
 }
 
+/// Numaralar 0.1.0'dan yeniden başladığı için 0.x.y, eski 1.x.y'den yenidir
 pub fn newer(a: &str, b: &str) -> bool {
-    let p = |v: &str| v.trim_start_matches('v').split('.').map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
-    let (a, b) = (p(a), p(b));
-    for i in 0..3 { let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0)); if x != y { return x > y; } }
-    false
+    let p = |v: &str| {
+        let v = v.trim_start_matches('v').split('.').map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+        let n = |i: usize| v.get(i).copied().unwrap_or(0);
+        (n(0) == 0 && n(1) > 0, n(0), n(1), n(2))
+    };
+    p(a) > p(b)
 }
 
 /* ---------- web uygulamalarının diskteki sürümü (index.html içindeki const VERSION) ---------- */
@@ -270,6 +273,7 @@ mod tests {
     #[test]
     fn versions() {
         assert!(newer("2.10.0", "2.9.9") && newer("v1.4.1", "1.4.0") && !newer("1.4.0", "1.4.0") && !newer("1.3.9", "1.4.0"));
+        assert!(newer("v0.12.1", "1.1.3") && !newer("1.1.3", "0.12.1") && newer("0.13.0", "0.12.9") && newer("0.1.10", "0.1.9") && !newer("", "1.1.3"));
         assert!(asset().is_some());
     }
 }
